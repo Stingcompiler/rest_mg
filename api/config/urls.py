@@ -22,6 +22,7 @@ from config.spa import spa
 from apps.accounts.staff import StaffViewSet
 from apps.accounts.views import AuthViewSet, DeviceViewSet
 from apps.audit.views import AuditLogViewSet
+from apps.catalog.costs import CostViewSet
 from apps.catalog.views import CategoryViewSet, MenuItemViewSet
 from apps.customers.views import CustomerViewSet
 from apps.orders.kitchen import KitchenViewSet
@@ -42,6 +43,7 @@ router.register("audit/log", AuditLogViewSet, basename="audit-log")
 router.register("sync", SyncViewSet, basename="sync")
 router.register("catalog/categories", CategoryViewSet, basename="category")
 router.register("catalog/items", MenuItemViewSet, basename="menu-item")
+router.register("catalog/costs", CostViewSet, basename="cost")
 router.register("orders", OrderViewSet, basename="order")
 router.register("transfers", TransferViewSet, basename="transfer")
 router.register("kitchen/tickets", KitchenViewSet, basename="kitchen-ticket")
@@ -83,6 +85,7 @@ urlpatterns = [
     # No slug: the single restaurant this server runs. Lets "/" be the landing
     # page without hardcoding a slug into the frontend build.
     path("api/v1/public/", PublicLandingView.as_view()),
+    path("api/v1/catalog/costs/<uuid:pk>/", CostViewSet.as_view({"post": "set_cost"})),
     path("api/v1/", include(router.urls)),
     # Uploaded media (item photos, logo, hero), served by this same process in
     # the monolith — image files only, sandboxed (see config/media.py).

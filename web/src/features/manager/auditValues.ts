@@ -37,6 +37,24 @@ const VALUE_KEYS: Record<string, Record<string, MessageKey>> = {
   },
 };
 
+/** Lists an action carries that are not a before and an after. */
+const NOT_CHANGES = new Set(['references', 'changed']);
+
+/**
+ * The [before, after] pairs among an entry's details. A reviewed transfer's
+ * list of references read as one: "ft-9280108 → undefined" (batch 75).
+ */
+export function auditChanges(metadata: Record<string, unknown>): [string, [unknown, unknown]][] {
+  return Object.entries(metadata).filter(
+    (entry): entry is [string, [unknown, unknown]] =>
+      Array.isArray(entry[1]) && entry[1].length === 2 && !NOT_CHANGES.has(entry[0]),
+  );
+}
+
+/** Amounts, which the log stores in minor units. */
+export const isAuditMoney = (field: string, value: unknown): value is string =>
+  field.endsWith('_minor') && typeof value === 'string' && /^\d+$/.test(value);
+
 export function auditValueKey(field: string, value: unknown): MessageKey | null {
   if (typeof value !== 'string') return null;
   return VALUE_KEYS[field]?.[value] ?? null;

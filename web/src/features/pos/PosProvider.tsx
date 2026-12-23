@@ -163,7 +163,7 @@ interface PosContextValue {
   // Menu management
   setItemPrice(itemId: string, newPriceMinor: Money): Promise<void>;
   toggleItemAvailability(itemId: string): Promise<void>;
-  bulkPriceChange(categoryId: string, percent: number): Promise<void>;
+  bulkPriceChange(categoryId: string, percent: number, step?: bigint): Promise<void>;
 
   // Shift
   setDenominationCount(denominationMinor: Money, label: string, count: number): void;
@@ -737,13 +737,13 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   );
 
   const bulkPriceChange = useCallback(
-    async (categoryId: string, percent: number) => {
+    async (categoryId: string, percent: number, step: bigint = 1n) => {
       const category = categories.find((entry) => entry.id === categoryId);
       if (!category) return;
       const now = new Date().toISOString();
       for (const item of category.items) {
         const previous = item.priceMinor;
-        item.raisePrice(percent);
+        item.raisePrice(percent, step);
         if (item.priceMinor === previous) continue;
         await menuRepository.recordPriceEdit({
           id: newId(),

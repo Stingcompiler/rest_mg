@@ -10,6 +10,7 @@
 import { assert } from './errors';
 import { newId } from './ids';
 import type { Money } from './money';
+import { raisedPrice } from './pricing';
 import { OrderLine, type NewLineInput } from './OrderLine';
 
 export interface MenuItemSnapshot {
@@ -60,10 +61,9 @@ export class MenuItem {
     return previous;
   }
 
-  /** Raise (or lower) by a percentage, rounded to the nearest minor unit. */
-  raisePrice(percent: number): Money {
-    const scaled = (this.state.priceMinor * BigInt(Math.round(percent * 100))) / 10_000n;
-    return this.setPrice(this.state.priceMinor + scaled);
+  /** Raise (or lower) by a percentage, rounded to a multiple of `step`. */
+  raisePrice(percent: number, step: bigint = 1n): Money {
+    return this.setPrice(raisedPrice(this.state.priceMinor, percent, step));
   }
 
   /**

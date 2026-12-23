@@ -35,6 +35,10 @@ class MenuItem(BaseModel):
     description_ar = models.CharField(max_length=240, blank=True)
     description_en = models.CharField(max_length=240, blank=True)
     price_minor = models.BigIntegerField()
+    # What it costs to make, as the manager estimates it (batch 75). Managers only:
+    # it never travels to a till or the public page.
+    cost_minor = models.BigIntegerField(null=True, blank=True)
+    cost_updated_at = models.DateTimeField(null=True, blank=True)
     is_available = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
     # A featured item — the "الأكثر طلبًا / المميّزة" shelf on the landing page.

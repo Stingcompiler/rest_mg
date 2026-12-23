@@ -18,7 +18,7 @@ import {
   FolderPlus, FolderMinus, Tag, Truck, ArrowLeftRight,
 } from 'lucide-react';
 
-import { auditValueKey } from './auditValues';
+import { auditChanges, auditValueKey, isAuditMoney } from './auditValues';
 
 import { EmptyState, ErrorState, LoadingList } from '@/components';
 import { describeError } from '@/lib/describeError';
@@ -100,11 +100,13 @@ function Changes({ entry }: { entry: AuditEntry }) {
   // Statuses and roles in words: a cancelled delivery read "pending →
   // cancelled", in the database's codes (batch 12).
   const readValue = (field: string, value: unknown): string => {
+    if (isAuditMoney(field, value)) return i18n.money(BigInt(value));
+    if (value === '' || value === null) return '—';
     const key = auditValueKey(field, value);
     return key ? i18n.t(key) : String(value);
   };
 
-  const rows = Object.entries(entry.metadata).filter(([, v]) => Array.isArray(v));
+  const rows = auditChanges(entry.metadata);
   // Why it happened, when the action carries a reason (a cancelled order).
   const reason = typeof entry.metadata.reason === 'string' ? entry.metadata.reason : null;
   if (!rows.length && !reason) return null;
@@ -117,7 +119,7 @@ function Changes({ entry }: { entry: AuditEntry }) {
         </li>
       ) : null}
       {rows.map(([field, pair]) => {
-        const [before, after] = pair as [unknown, unknown];
+        const [before, after] = pair;
         if (field === 'password') {
           return (
             <li key={field} className="text-ar-sm text-text-muted">

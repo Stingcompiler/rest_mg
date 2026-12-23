@@ -19,6 +19,7 @@ from apps.accounts.permissions import IsCatalogEditor
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.catalog.models import Category, MenuItem, PriceChange
+from apps.catalog.pricing import ROUND_STEPS, raised_price
 from apps.catalog.serializers import CategorySerializer, MenuItemSerializer
 from apps.core.scoping import can_change, not_found, shared_record, visible
 from apps.core.images import ITEM_PHOTO, InvalidImage, clean_image, invalid_image_response
@@ -311,17 +312,22 @@ class MenuItemViewSet(viewsets.ViewSet):
         category_id = request.data.get("category_id")
         try:
             percent = float(request.data.get("percent"))
+            round_to = int(request.data.get("round_to", 1))
+            if not (-90 <= percent <= 500) or percent == 0 or round_to not in ROUND_STEPS:
+                raise ValueError
         except (TypeError, ValueError):
             return Response(
-                {"error": {"code": "validation_error", "message": "percent must be a number."}},
+                {"error": {"code": "validation_error", "message": "percent must be a number from -90 to 500, and round_to a known step."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Only what the caller may change: their own branch's items (everything,
         # for the owner). Without a category this used to reprice every branch.
         items = visible(MenuItem.objects.filter(is_active=True), request.user)
+        category = None
         if category_id:
-            if not visible(Category.objects, request.user, shared=True).filter(id=category_id).exists():
+            category = visible(Category.objects, request.user, shared=True).filter(id=category_id).first()
+            if category is None:
                 return not_found("Unknown category.")
             items = items.filter(category_id=category_id)
 
@@ -330,7 +336,7 @@ class MenuItemViewSet(viewsets.ViewSet):
         with transaction.atomic():
             for item in items:
                 old_price = item.price_minor
-                new_price = int(round(old_price * (1 + percent / 100)))
+                new_price = raised_price(old_price, percent, round_to)
                 if new_price == old_price:
                     continue
                 item.price_minor = new_price
@@ -350,4 +356,12 @@ class MenuItemViewSet(viewsets.ViewSet):
                 )
                 changed.append(item)
 
+        if changed:
+            audit.record(
+                action=AuditLog.Action.PRICE_BULK,
+                actor=request.user,
+                target=category,
+                target_label=category.name_ar if category else "كل الأصناف",
+                metadata={"percent": percent, "round_to": round_to, "changed": len(changed)},
+            )
         return Response({"changed": len(changed), "items": MenuItemSerializer(changed, many=True).data})

@@ -6,6 +6,7 @@ import { INLINE_ERROR } from '@/lib/mutationMeta';
 
 import {
   auditApi,
+  costsApi,
   customersApi,
   authApi,
   devicesApi,
@@ -63,6 +64,26 @@ export function useReviewTransfer() {
       client.invalidateQueries({ queryKey: ['transfers'] });
       client.invalidateQueries({ queryKey: ['audit'] });
     },
+  });
+}
+
+export function useCosts() {
+  return useQuery({ queryKey: ['costs'], queryFn: costsApi.list });
+}
+
+export function useSetCost() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, cost }: { id: string; cost: string | null }) => costsApi.set(id, cost),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['costs'] }),
+  });
+}
+
+export function useSetMarginLimit() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: costsApi.limit,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['costs'] }),
   });
 }
 

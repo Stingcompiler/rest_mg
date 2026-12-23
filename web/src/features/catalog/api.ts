@@ -74,6 +74,9 @@ export const itemsApi = {
     request<MenuItem>('catalog/items', { method: 'POST', body: JSON.stringify({ id: uuid(), ...body }) }),
   update: (id: string, body: MenuItemInput) =>
     request<MenuItem>(`catalog/items/${id}`, { method: 'PUT', body: JSON.stringify({ id, ...body }) }),
+  /** Raise a category by a percentage, rounded to a note (batch 75). */
+  bulkPrice: (body: { category_id: string; percent: number; round_to: number }) =>
+    request<{ changed: number }>('catalog/items/bulk-price', { method: 'POST', body: JSON.stringify(body) }),
   // Retire (soft-delete) an item.
   retire: (id: string) => request<MenuItem>(`catalog/items/${id}`, { method: 'DELETE' }),
   uploadImage: (id: string, file: File) => {

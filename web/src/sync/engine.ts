@@ -12,7 +12,7 @@
  */
 import { DB_NAME, SettingsRepository, SETTINGS_KEYS, openDatabase, pendingCount } from '@/db';
 import { pushOutbox } from './push';
-import { pullMenu } from './pull';
+import { pullMenu, type BusyTable } from './pull';
 import { HttpSyncTransport, SyncHttpError, type SyncTransport } from './transport';
 
 export interface SyncResult {
@@ -34,6 +34,8 @@ export interface SyncResult {
   pendingDeliveries?: string[];
   /** Till orders the kitchen has ready. Undefined when the run did not reach the server. */
   kitchenReady?: { id: string; number: string }[];
+  /** Tables with an open bill, this till's among them. Undefined when the run did not reach the server. */
+  busyTables?: BusyTable[];
   /**
    * The server refused the session. The till is not offline: someone has to
    * sign in again before anything syncs, and the screen has to say so.
@@ -120,6 +122,7 @@ async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
   let failed = 0;
   let pulled = 0;
   let pendingDeliveries: string[] | undefined;
+  let busyTables: BusyTable[] | undefined;
   let kitchenReady: { id: string; number: string }[] | undefined;
   try {
     const pushOutcome = await pushOutbox(transport, token ?? '', dbName);
@@ -130,6 +133,7 @@ async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
     pulled = pullOutcome.applied;
     pendingDeliveries = pullOutcome.pendingDeliveries;
     kitchenReady = pullOutcome.kitchenReady;
+    busyTables = pullOutcome.busyTables;
   } catch (error) {
     return {
       startedAt,
@@ -154,6 +158,7 @@ async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
     pending: await pendingCount(db),
     pendingDeliveries,
     kitchenReady,
+    busyTables,
   };
 }
 

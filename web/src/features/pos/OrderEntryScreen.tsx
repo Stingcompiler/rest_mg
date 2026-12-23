@@ -528,6 +528,8 @@ export function OrderEntryScreen() {
           tables={pos.tables}
           current={order}
           orders={pos.cart.list()}
+          elsewhere={pos.busyTables}
+          online={pos.online}
           onPick={pos.setTable}
           onOpen={pos.switchCart}
           onClose={() => setTableOpen(false)}

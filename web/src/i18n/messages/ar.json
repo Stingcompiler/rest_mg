@@ -1189,5 +1189,10 @@
   "manager.refundRule.newCode": "رمز جديد، أو اتركه فارغًا ليبقى الحالي",
   "manager.refundRule.note": "يصل الرمز إلى أجهزة الكاشير عند أول مزامنة، ويعمل بعدها دون إنترنت. اكتب صفرًا ليُطلب عند كل إرجاع.",
   "manager.refundRule.stop": "لا تطلب رمزًا",
-  "manager.audit.action.profile.refunds": "غيّر قاعدة رمز الإرجاع"
+  "manager.audit.action.profile.refunds": "غيّر قاعدة رمز الإرجاع",
+  "pos.table.elsewhere": "على جهاز آخر",
+  "pos.table.elsewhereBy": "طاولة {name} عليها الفاتورة {number} عند {cashier}. ما يُضاف إليها يُضاف من هناك.",
+  "pos.table.elsewhereAsk": "طاولة {name} عليها الفاتورة {number} على جهاز آخر. ما يُضاف إليها يُضاف من هناك.",
+  "pos.table.second": "فاتورة ثانية هنا",
+  "pos.table.offline": "أنت غير متصل، فقد تكون طاولة هنا مشغولة على جهاز آخر."
 }

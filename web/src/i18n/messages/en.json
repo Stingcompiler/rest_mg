@@ -1189,5 +1189,10 @@
   "manager.refundRule.newCode": "A new code, or leave empty to keep the current one",
   "manager.refundRule.note": "Tills get the code at their next sync, and it then works offline. Write zero to ask for it on every refund.",
   "manager.refundRule.stop": "Stop asking for a code",
-  "manager.audit.action.profile.refunds": "Changed the refund code rule"
+  "manager.audit.action.profile.refunds": "Changed the refund code rule",
+  "pos.table.elsewhere": "On another till",
+  "pos.table.elsewhereBy": "Table {name} has bill {number} with {cashier}. Add to it from there.",
+  "pos.table.elsewhereAsk": "Table {name} has bill {number} on another till. Add to it from there.",
+  "pos.table.second": "A second bill here",
+  "pos.table.offline": "You are offline, so a table here may be busy on another till."
 }

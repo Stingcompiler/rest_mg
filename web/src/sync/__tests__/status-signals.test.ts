@@ -65,20 +65,17 @@ describe('orders the kitchen has ready', () => {
   });
 });
 
-describe('tables with a bill on another till', () => {
-  const row = { id: 'o-9', table: '5', number: 'K7-1009', cashier: 'سمية' };
-  it('come back, without the bills this device holds itself', async () => {
-    const name = freshDbName();
-    // Closed here a moment ago: the server may still say it is open.
-    await new OrderRepository(name).save(anOrder({ id: 'mine', status: 'closed' }));
+describe('tables with an open bill', () => {
+  it('come back from a sync run, and a malformed row is dropped', async () => {
+    const row = { id: 'o-9', table: '5', number: 'K7-1009', cashier: 'سمية' };
     const server = new FakeServer();
-    server.busyTables = [row, { ...row, id: 'mine' }, { id: 3 }, null];
-    expect((await runSync({ transport: server, dbName: name })).busyTables).toEqual([row]);
+    server.busyTables = [row, { id: 3 }, null];
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toEqual([row]);
   });
-  it('are not known when the server was not reached, or is an older one', async () => {
+  it('are none from an older server, and unknown when the server was not reached', async () => {
     const server = new FakeServer();
     expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toEqual([]);
-    server.dropAfter = 0;
+    server.pull = () => Promise.reject(new Error('offline'));
     expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toBeUndefined();
   });
 });

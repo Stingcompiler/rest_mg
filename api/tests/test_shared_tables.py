@@ -16,7 +16,7 @@ class SharedTableTests(StatusSignalTestCase):
 
     def test_a_sent_bill_holds_its_table_until_it_is_closed(self):
         till = self.device(self.a)
-        bill = order_payload(status="sent", table_name="5")
+        bill = {**order_payload(status="sent"), "table_name": "5"}
         self.push(till, "order", bill)
         self.push(till, "order", order_payload(status="sent"))  # No table: nothing to say.
         row, = self.tables(self.device(self.a))
@@ -28,7 +28,7 @@ class SharedTableTests(StatusSignalTestCase):
 
     def test_a_bill_forgotten_on_a_dead_tablet_does_not_hold_a_table_for_ever(self):
         till = self.device(self.a)
-        bill = order_payload(status="sent", table_name="5")
+        bill = {**order_payload(status="sent"), "table_name": "5"}
         self.push(till, "order", bill)
         Order.objects.filter(id=bill["id"]).update(opened_at=timezone.now() - timedelta(hours=17))
         self.assertEqual(self.tables(till), [])

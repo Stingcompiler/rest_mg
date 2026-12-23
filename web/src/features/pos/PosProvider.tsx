@@ -67,13 +67,14 @@ import {
   startPrintPump,
   type KitchenPaper,
 } from '@/print';
-import { REFUND_RULE_KEY, RESTAURANT_IDENTITY_KEY, type DeliveryArea, type RestaurantIdentity } from '@/sync';
+import { REFUND_RULE_KEY, RESTAURANT_IDENTITY_KEY, type BusyTable, type DeliveryArea, type RestaurantIdentity } from '@/sync';
 import { readLocale, readNumerals } from '@/i18n/preferences';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { seedCategories, seedItems } from './seed-data';
 import { afterSave } from './durableStep';
 import { loadMenu, shouldSeedDemoMenu, type PosMenuCategory } from './menuLoad';
 import { recordSettlement, type TillSettlement } from './settlement';
+import { onOtherTills } from './otherTills';
 import { recordRefund, type TillRefund } from './refund';
 import { REFUND_TRIES_KEY, checkRefundCode, needsCode, readRefundRule, type CodeTries, type RefundRule } from './refundRule';
 import { closeShiftOnDevice } from './shiftClose';
@@ -121,6 +122,8 @@ interface PosContextValue {
    * first answer.
    */
   kitchenReady: { id: string; number: string }[] | null;
+  /** Tables with a bill open on another till, as of the last sync that got through. */
+  busyTables: BusyTable[];
   /**
    * The server refused the session. Sales go on and are kept on the device,
    * but nothing syncs until someone signs in again, and the screen says so
@@ -266,6 +269,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   // the first successful run look like three orders arriving at once.
   const [pendingDeliveries, setPendingDeliveries] = useState<string[] | null>(null);
   const [kitchenReady, setKitchenReady] = useState<{ id: string; number: string }[] | null>(null);
+  const [busyTables, setBusyTables] = useState<BusyTable[]>([]);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -454,6 +458,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       // as "nobody is waiting" — the rail's offline dot says the rest.
       if (result.pendingDeliveries) setPendingDeliveries(result.pendingDeliveries);
       if (result.kitchenReady) setKitchenReady(result.kitchenReady);
+      if (result.busyTables) {
+        void onOtherTills(result.busyTables, orderRepository)
+          .then(setBusyTables)
+          .catch((error) => console.error('[pos] tables', error));
+      }
       if (!result.skipped) setSessionExpired(Boolean(result.sessionExpired));
       // A run that fails says why. This was silent, so a till that had stopped
       // syncing looked exactly like one with nothing to send — and the only
@@ -1008,6 +1017,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       pendingCount: pending,
       pendingDeliveries,
       kitchenReady,
+      busyTables,
       sessionExpired,
       loadFailed,
       syncNow,
@@ -1068,6 +1078,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       pending,
       pendingDeliveries,
       kitchenReady,
+      busyTables,
       sessionExpired,
       loadFailed,
       syncNow,

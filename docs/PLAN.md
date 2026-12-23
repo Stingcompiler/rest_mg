@@ -25,7 +25,7 @@ all consume it.
 
 | # | Decision | Recommended default |
 |---|---|---|
-| 1 | **Print transport** | Capacitor Android shell with a native TCP socket plugin. One tablet, keeps the PWA and service worker, gives real port 9100. Adds an Android build step. |
+| 1 | **Print transport** | A small native Android app (`android/`, batch 84; Capacitor was planned and not needed) with a TCP socket. One tablet, keeps the PWA and service worker, gives real port 9100. Adds an Android build step. |
 | 2 | **Device credentials** | Long-lived device token bound to `branch_id`, issued once from the manager dashboard, stored in IndexedDB, bearer on `/api/v1/sync/*` only. Revocable. User PIN stays local-only. |
 | 3 | **Menu edit direction** | Cashier edits push up in the same sync envelope. Manager is authoritative for structure (categories, new items, deletion); cashier may change price and availability only. Conflicts: last-writer-wins on `updated_at`. |
 | 4 | **Money on the wire** | Minor units as **strings** in JSON, `BigInt` in TS, `BigIntegerField` in Django. Display via `formatMoney` only. |
@@ -62,7 +62,7 @@ sudan-pos/
 │   ├── src/components/           design-system components
 │   ├── src/styles/design-tokens.css   ✅ done
 │   └── tailwind.config.ts             ✅ done
-├── android/                      Capacitor shell (per decision 1)
+├── android/                      the till as an Android app (decision 1)
 └── docs/                         DESIGN-SYSTEM.md, PROMPT-REVIEW.md, PLAN.md
 ```
 

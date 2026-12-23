@@ -14,7 +14,7 @@ import { openDatabase, STORES } from '@/db';
 import { getAll } from '@/db/idb';
 import type { PrintJobRecord } from '@/db';
 import { FakePrintService } from '../PrintService';
-import { drainPrintQueue, enqueuePrintJob, pendingPrintJobs } from '../queue';
+import { drainPrintQueue, dropPrintJobs, enqueuePrintJob, pendingPrintJobs, stuckPrintJobs } from '../queue';
 
 beforeEach(() => resetConnectionsForTests());
 
@@ -92,5 +92,36 @@ describe('draining', () => {
     // The promise resolves — a print failure can never propagate to block a close.
     await expect(drainPrintQueue(service, Date.now(), name)).resolves.toEqual({ printed: 0, failed: 2 });
     expect(await pendingPrintJobs(name)).toBe(2);
+  });
+});
+
+describe('a real printer (batch 84)', () => {
+  it('prints a job once when two drains meet', async () => {
+    const name = freshDbName();
+    await enqueuePrintJob({ orderId: 'o1', destination: 'cashier', kind: 'receipt', bytes: bytes() }, name);
+    const service = new FakePrintService();
+    const slow = { ...service, simulated: false, reaches: () => true, send: async (...args: Parameters<FakePrintService['send']>) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await service.send(...args);
+    } };
+    await Promise.all([drainPrintQueue(slow, Date.now(), name), drainPrintQueue(slow, Date.now(), name)]);
+    expect(service.sent).toHaveLength(1);
+  });
+
+  it('does not make the receipt wait on every ticket for a dead kitchen printer', async () => {
+    const name = freshDbName();
+    for (const destination of ['kitchen', 'kitchen', 'cashier'] as const) {
+      await enqueuePrintJob({ orderId: 'o1', destination, kind: 'receipt', bytes: bytes() }, name);
+    }
+    const asked: string[] = [];
+    const service = { simulated: false, reaches: () => true, send: async (destination: string) => {
+      asked.push(destination);
+      if (destination === 'kitchen') throw new Error('unreachable');
+    } };
+    expect(await drainPrintQueue(service, Date.now(), name)).toEqual({ printed: 1, failed: 2 });
+    expect(asked.sort()).toEqual(['cashier', 'kitchen']);
+    expect(await stuckPrintJobs(name)).toBe(2);
+    await dropPrintJobs('kitchen', name);
+    expect(await pendingPrintJobs(name)).toBe(0);
   });
 });

@@ -14,7 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeftRight, Banknote, BarChart3, Calculator, History, LayoutDashboard, Menu, MonitorSmartphone, Store, Users, Utensils, Wallet, LogOut } from 'lucide-react';
+import { ArrowLeftRight, Banknote, BarChart3, Calculator, History, LayoutDashboard, Menu, MonitorSmartphone, Package, Store, Users, Utensils, Wallet, LogOut } from 'lucide-react';
 
 import { BrandMark, IconButton, SettingsMenu } from '@/components';
 import { useModalDialog } from '@/lib/useModalDialog';
@@ -36,6 +36,7 @@ const NAV: NavEntry[] = [
   { href: '/manager', labelKey: 'manager.nav.overview', icon: <LayoutDashboard size={20} /> },
   { href: '/catalog', labelKey: 'manager.nav.catalog', icon: <Utensils size={20} /> },
   { href: '/manager/costs', labelKey: 'manager.nav.costs', icon: <Calculator size={20} /> },
+  { href: '/manager/stock', labelKey: 'manager.nav.stock', icon: <Package size={20} /> },
   { href: '/manager/reports', labelKey: 'manager.nav.reports', icon: <BarChart3 size={20} /> },
   { href: '/manager/transfers', labelKey: 'manager.nav.transfers', icon: <ArrowLeftRight size={20} /> },
   { href: '/manager/shifts', labelKey: 'manager.nav.shifts', icon: <Banknote size={20} /> },

@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   UserPlus, UserCog, UserMinus, UserCheck,
   UtensilsCrossed, Pencil, Trash2, Image as ImageIcon,
-  FolderPlus, FolderMinus, Tag, Truck, ArrowLeftRight,
+  FolderPlus, FolderMinus, Tag, Truck, ArrowLeftRight, HandCoins, Package, Undo2,
 } from 'lucide-react';
 
 import { auditChanges, auditValueKey, isAuditMoney } from './auditValues';
@@ -41,6 +41,16 @@ const ICON: Record<AuditAction, React.ReactNode> = {
   'price.bulk': <Tag size={18} className="text-warning" />,
   'delivery.status': <Truck size={18} className="text-accent" />,
   'transfer.reviewed': <ArrowLeftRight size={18} className="text-accent" />,
+  // Recorded since the customers page existed, shown by their codes until batch 79.
+  'customer.created': <UserPlus size={18} className="text-success" />,
+  'customer.updated': <Pencil size={18} className="text-accent" />,
+  'customer.retired': <UserMinus size={18} className="text-danger" />,
+  'customer.settled': <HandCoins size={18} className="text-success" />,
+  'material.created': <Package size={18} className="text-success" />,
+  'material.updated': <Pencil size={18} className="text-accent" />,
+  'material.retired': <Trash2 size={18} className="text-danger" />,
+  'material.struck': <Undo2 size={18} className="text-warning" />,
+  'profile.branding': <ImageIcon size={18} className="text-accent" />,
 };
 
 export function ActivityLog({ query = {} }: { query?: AuditQuery }) {

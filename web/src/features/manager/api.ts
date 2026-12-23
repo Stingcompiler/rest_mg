@@ -96,6 +96,59 @@ export const reportsApi = {
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),
 };
 
+// --- main materials (batch 79) ------------------------------------------------
+
+export type StockKind = 'received' | 'waste' | 'count';
+
+/** Quantities are decimal text: "2.5". */
+export interface Material {
+  id: string;
+  name: string;
+  unit: string;
+  cost_minor: string | null;
+  last_count: { qty: string; at: string } | null;
+  previous_count_at: string | null;
+  /** Between the last two counts; below zero when something was not written down. */
+  used: string | null;
+  used_cost_minor: string | null;
+  /** The last count, plus what came in and less what was thrown away since. */
+  expected: string | null;
+}
+
+export interface StockEntry {
+  id: string;
+  material_id: string;
+  kind: StockKind;
+  qty: string;
+  note?: string;
+  taken_at: string;
+}
+
+export interface StockLine {
+  id: string;
+  kind: StockKind;
+  qty: string;
+  note: string;
+  at: string;
+  by: string;
+  is_void: boolean;
+  used: string | null;
+}
+
+export type MaterialBody = { name: string; unit: string; cost_minor: string | null };
+
+export const stockApi = {
+  list: () => request<{ materials: Material[] }>('stock'),
+  create: (body: MaterialBody) => request<Material>('stock', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Partial<MaterialBody>) =>
+    request<Material>(`stock/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  retire: (id: string) => request<void>(`stock/${id}`, { method: 'DELETE' }),
+  record: (entries: StockEntry[]) =>
+    request<{ materials: Material[] }>('stock/entries', { method: 'POST', body: JSON.stringify({ entries }) }),
+  strike: (id: string) => request<Material>(`stock/entries/${id}/void`, { method: 'POST' }),
+  history: (id: string) => request<{ results: StockLine[] }>(`stock/${id}/history`),
+};
+
 // --- costs and margins ------------------------------------------------------
 
 export interface CostRow {
@@ -336,7 +389,16 @@ export type AuditAction =
   | 'category.deactivated'
   | 'price.bulk'
   | 'delivery.status'
-  | 'transfer.reviewed';
+  | 'transfer.reviewed'
+  | 'customer.created'
+  | 'customer.updated'
+  | 'customer.retired'
+  | 'customer.settled'
+  | 'material.created'
+  | 'material.updated'
+  | 'material.retired'
+  | 'material.struck'
+  | 'profile.branding';
 
 /** Who appears in the log — including people who have since left. */
 export interface AuditActor {

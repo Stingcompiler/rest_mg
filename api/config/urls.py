@@ -31,6 +31,7 @@ from apps.orders.transfers import TransferViewSet
 from apps.orders.views import OrderViewSet
 from apps.profiles.views import RestaurantProfileViewSet
 from apps.profiles.views import PublicLandingView
+from apps.stock.views import StockViewSet
 from apps.shifts.items import ItemSalesViewSet
 from apps.shifts.views import ReportViewSet, ShiftViewSet
 from apps.sync.views import SyncViewSet
@@ -51,6 +52,7 @@ router.register("kitchen/tickets", KitchenViewSet, basename="kitchen-ticket")
 router.register("shifts", ShiftViewSet, basename="shift")
 router.register("reports/revenue", ReportViewSet, basename="report-revenue")
 router.register("reports/items", ItemSalesViewSet, basename="report-items")
+router.register("stock", StockViewSet, basename="stock")
 router.register("profile", RestaurantProfileViewSet, basename="profile")
 
 
@@ -88,6 +90,9 @@ urlpatterns = [
     # page without hardcoding a slug into the frontend build.
     path("api/v1/public/", PublicLandingView.as_view()),
     path("api/v1/catalog/costs/<uuid:pk>/", CostViewSet.as_view({"post": "set_cost"})),
+    path("api/v1/stock/entries/", StockViewSet.as_view({"post": "record"})),
+    path("api/v1/stock/entries/<uuid:pk>/void/", StockViewSet.as_view({"post": "void"})),
+    path("api/v1/stock/<uuid:pk>/history/", StockViewSet.as_view({"get": "history"})),
     path("api/v1/", include(router.urls)),
     # Uploaded media (item photos, logo, hero), served by this same process in
     # the monolith — image files only, sandboxed (see config/media.py).

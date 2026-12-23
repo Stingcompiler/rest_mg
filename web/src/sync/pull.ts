@@ -68,6 +68,7 @@ export async function pullMenu(
     name: customer.name,
     phone: customer.phone ?? '',
     isActive: customer.is_active,
+    creditLimitMinor: customer.credit_limit_minor ?? null,
     updatedAt: syncedAt,
   }));
   const customerRepository = new CustomerRepository(dbName);

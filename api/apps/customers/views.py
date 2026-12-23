@@ -23,12 +23,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.accounts.authentication import CookieJWTAuthentication
-from apps.accounts.permissions import IsCatalogEditor
+from apps.accounts.permissions import IsCatalogEditor, IsManager
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.fields import MoneyField
 from apps.core.query import page, parse_page
 from apps.core.scoping import in_branch_or_shared
+from apps.customers.balances import AGES, LATE_DAYS, aging
 from apps.customers.models import Customer, CustomerSettlement
 from apps.orders.models import Payment
 
@@ -39,6 +40,7 @@ class CustomerSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
     note = serializers.CharField(max_length=240, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False, default=True)
+    credit_limit_minor = MoneyField(required=False, allow_null=True)
 
 
 class SettlementSerializer(serializers.Serializer):
@@ -64,6 +66,16 @@ class SettlementSerializer(serializers.Serializer):
         ).strip():
             raise serializers.ValidationError({"reference": f"A {method} repayment must carry a reference."})
         return attrs
+
+
+def _limit_refused(request, view):
+    """The person at the till may name a customer, not decide what they may owe."""
+    if "credit_limit_minor" not in request.data or IsManager().has_permission(request, view):
+        return None
+    return Response(
+        {"error": {"code": "limit_managers_only", "message": "Only a manager sets a credit limit."}},
+        status=status.HTTP_403_FORBIDDEN,
+    )
 
 
 def _owed(customer) -> int:
@@ -114,6 +126,7 @@ def _as_dict(customer, *, with_balance: bool = True) -> dict:
         "phone": customer.phone,
         "note": customer.note,
         "is_active": customer.is_active,
+        "credit_limit_minor": None if customer.credit_limit_minor is None else str(customer.credit_limit_minor),
     }
     if with_balance:
         # Annotated by _with_balances on the list path; computed per object on
@@ -126,6 +139,7 @@ def _as_dict(customer, *, with_balance: bool = True) -> dict:
             "owed_minor": str(owed),
             "settled_minor": str(settled),
             "balance_minor": str(owed - settled),
+            "over_limit": customer.credit_limit_minor is not None and owed - settled > customer.credit_limit_minor,
         }
     return body
 
@@ -153,6 +167,11 @@ class CustomerViewSet(viewsets.ViewSet):
         people = _with_balances(people)
         if request.query_params.get("owing") == "true":
             people = people.filter(balance_total__gt=0)
+        ages = aging(list(people.values_list("id", flat=True)), timezone.now())
+        if request.query_params.get("late") == "true":
+            # Those with something unpaid for more than a month.
+            ages = {key: row for key, row in ages.items() if row["oldest_days"] > LATE_DAYS}
+            people = people.filter(id__in=list(ages))
         # Whoever owes most, first: the list exists to be worked through. Name
         # breaks the tie so two customers owing the same amount keep a stable
         # order between pages instead of swapping places.
@@ -160,7 +179,14 @@ class CustomerViewSet(viewsets.ViewSet):
 
         limit, offset = parse_page(request.query_params)
         total = people.count()
-        rows = [_as_dict(person) for person in people[offset : offset + limit]]
+        rows = []
+        for person in people[offset : offset + limit]:
+            age = ages.get(person.id)
+            rows.append({
+                **_as_dict(person),
+                "aging": {name: str(age["buckets"][name] if age else 0) for name, _ in AGES},
+                "oldest_days": age["oldest_days"] if age else None,
+            })
 
         body = page(rows, total, limit, offset)
         # The headline figure has to cover every customer the filter matched,
@@ -169,6 +195,7 @@ class CustomerViewSet(viewsets.ViewSet):
         body["outstanding_minor"] = str(
             sum(people.values_list("balance_total", flat=True))
         )
+        body["aging"] = {name: str(sum(row["buckets"][name] for row in ages.values())) for name, _ in AGES}
         return Response(body)
 
     def retrieve(self, request, pk=None):
@@ -181,6 +208,9 @@ class CustomerViewSet(viewsets.ViewSet):
         return Response(_as_dict(person))
 
     def create(self, request):
+        refused = _limit_refused(request, self)
+        if refused is not None:
+            return refused
         payload = CustomerSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
@@ -191,6 +221,7 @@ class CustomerViewSet(viewsets.ViewSet):
             name=data["name"],
             phone=data.get("phone", ""),
             note=data.get("note", ""),
+            credit_limit_minor=data.get("credit_limit_minor"),
             created_at=now,
             updated_at=now,
         )
@@ -203,6 +234,9 @@ class CustomerViewSet(viewsets.ViewSet):
         return Response(_as_dict(person), status=status.HTTP_201_CREATED)
 
     def update(self, request, pk=None):
+        refused = _limit_refused(request, self)
+        if refused is not None:
+            return refused
         person = self._scope(request).filter(id=pk).first()
         if person is None:
             return Response(
@@ -218,6 +252,11 @@ class CustomerViewSet(viewsets.ViewSet):
             if field in data and data[field] != getattr(person, field):
                 changes[field] = [getattr(person, field), data[field]]
                 setattr(person, field, data[field])
+        if "credit_limit_minor" in data and data["credit_limit_minor"] != person.credit_limit_minor:
+            changes["credit_limit_minor"] = [
+                "" if value is None else str(value) for value in (person.credit_limit_minor, data["credit_limit_minor"])
+            ]
+            person.credit_limit_minor = data["credit_limit_minor"]
         if changes:
             person.updated_at = timezone.now()
             person.save()

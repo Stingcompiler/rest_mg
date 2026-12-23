@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Receipt, UserPlus, Wallet, X } from 'lucide-react';
 
-import { Button, ConfirmDialog, EmptyState, ErrorState, IconButton, LoadingList, Pager, TextField, required, useFieldErrors } from '@/components';
+import { Button, ConfirmDialog, EmptyState, ErrorState, IconButton, LoadingList, Pager, SegmentedControl, TextField, required, useFieldErrors } from '@/components';
 import { useModalDialog } from '@/lib/useModalDialog';
 import { formatDate, formatTime, useI18n } from '@/i18n';
 import { pageWindow } from '@/lib/paging';
@@ -25,8 +25,11 @@ import {
   useRetireCustomer,
   useSettleCustomer,
   useStatement,
+  useUpdateCustomer,
 } from './hooks';
-import type { Customer } from './api';
+import { cn } from '@/lib/cn';
+import { digitsOnly } from '@/lib/digits';
+import type { Aging, Customer } from './api';
 import { describeError } from '@/lib/describeError';
 
 /** Receivables are worked from the top; a screenful at a time is enough. */
@@ -37,15 +40,18 @@ const STATEMENT_PAGE_SIZE = 12;
 const inputClass =
   'min-h-control-lg rounded-md border border-line bg-surface px-12 text-ar-base text-text outline-none focus-visible:border-accent';
 
+type Show = 'all' | 'owing' | 'late';
+
 export function CustomersScreen() {
   const i18n = useI18n();
   const [search, setSearch] = useState('');
-  const [owingOnly, setOwingOnly] = useState(false);
+  const [show, setShow] = useState<Show>('all');
   const [openStatement, setOpenStatement] = useState<Customer | null>(null);
   const [offset, setOffset] = useState(0);
   const customers = useCustomers({
     q: search || undefined,
-    owing: owingOnly || undefined,
+    owing: show === 'owing' || undefined,
+    late: show === 'late' || undefined,
     limit: PAGE_SIZE,
     offset,
   });
@@ -53,7 +59,7 @@ export function CustomersScreen() {
   // A new search is a different list; page 3 of the old one means nothing.
   useEffect(() => {
     setOffset(0);
-  }, [search, owingOnly]);
+  }, [search, show]);
 
   const rows = customers.data?.results ?? [];
   // From the server, covering every customer the filter matched. Adding up the
@@ -76,11 +82,20 @@ export function CustomersScreen() {
               placeholder={i18n.t('customers.search')}
               aria-label={i18n.t('customers.search')}
             />
-            <Button variant={owingOnly ? 'primary' : 'secondary'} onClick={() => setOwingOnly((v) => !v)}>
-              {owingOnly ? i18n.t('customers.all') : i18n.t('customers.owingOnly')}
-            </Button>
+            <SegmentedControl
+              options={[
+                { value: 'all', label: i18n.t('customers.all') },
+                { value: 'owing', label: i18n.t('customers.owingOnly') },
+                { value: 'late', label: i18n.t('customers.lateOnly') },
+              ]}
+              value={show}
+              onChange={(next) => setShow(next as Show)}
+              ariaLabel={i18n.t('customers.show')}
+            />
           </div>
         </div>
+
+        {customers.data && outstanding > 0n ? <AgingBar aging={customers.data.aging} /> : null}
 
         <AddCustomerForm />
 
@@ -95,7 +110,7 @@ export function CustomersScreen() {
           icon={<AlertTriangle size={30} />}
         />
         ) : rows.length === 0 ? (
-          <EmptyState title={i18n.t(owingOnly ? 'customers.noneOwing' : 'customers.empty')} icon={<Wallet size={30} />} />
+          <EmptyState title={i18n.t(show === 'all' ? 'customers.empty' : show === 'late' ? 'customers.noneLate' : 'customers.noneOwing')} icon={<Wallet size={30} />} />
         ) : (
           <div className="flex flex-col">
             {rows.map((person) => (
@@ -114,6 +129,29 @@ export function CustomersScreen() {
         <StatementSheet customer={openStatement} onClose={() => setOpenStatement(null)} />
       ) : null}
     </ManagerShell>
+  );
+}
+
+const AGES = ['week', 'month', 'two_months', 'older'] as const;
+
+/** What is owed by how long it has been owed: old debt is the debt that is lost. */
+function AgingBar({ aging }: { aging: Aging }) {
+  const i18n = useI18n();
+  return (
+    <dl className="grid grid-cols-2 gap-x-16 gap-y-12 border-b border-line pb-16 sm:grid-cols-4">
+      {AGES.map((age) => {
+        const amount = BigInt(aging[age]);
+        const old = age === 'two_months' || age === 'older';
+        return (
+          <div key={age} className="flex flex-col gap-2">
+            <dt className="text-ar-sm text-text-muted">{i18n.t(`customers.age.${age}`)}</dt>
+            <dd className={cn('numeric self-start text-num-lg font-semibold', amount === 0n ? 'text-text-muted' : old ? 'text-danger' : 'text-text')}>
+              {i18n.money(amount)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
@@ -194,7 +232,12 @@ function CustomerRow({ person, onStatement }: { person: Customer; onStatement: (
       <div className="flex min-w-0 flex-1 basis-field-min flex-col">
         <span className="break-words text-ar-base font-medium">{person.name}</span>
         {person.phone ? (
-          <span className="numeric text-ar-sm text-text-muted" dir="ltr">{person.phone}</span>
+          <span className="numeric self-start text-ar-sm text-text-muted" dir="ltr">{person.phone}</span>
+        ) : null}
+        {typeof person.oldest_days === 'number' ? (
+          <span className={person.oldest_days > 30 ? 'text-ar-sm text-danger' : 'text-ar-sm text-text-muted'}>
+            {person.oldest_days === 0 ? i18n.t('customers.oldestToday') : i18n.plural('customers.oldest', person.oldest_days)}
+          </span>
         ) : null}
       </div>
       <div className="flex flex-col items-end">
@@ -202,6 +245,11 @@ function CustomerRow({ person, onStatement }: { person: Customer; onStatement: (
         <span className={balance > 0n ? 'numeric text-num-lg font-semibold text-credit' : 'numeric text-num-lg text-text-muted'}>
           {i18n.money(balance)}
         </span>
+        {person.credit_limit_minor === null ? null : (
+          <span className={person.over_limit ? 'text-ar-sm font-medium text-danger' : 'text-ar-sm text-text-muted'}>
+            {i18n.t(person.over_limit ? 'customers.overLimit' : 'customers.limitOf', { amount: i18n.money(BigInt(person.credit_limit_minor)) })}
+          </span>
+        )}
       </div>
       <div className="flex gap-8">
         <Button variant="secondary" onClick={onStatement}>
@@ -315,6 +363,8 @@ function StatementSheet({ customer, onClose }: { customer: Customer; onClose: ()
           <Figure label={i18n.t('customers.balance')} value={i18n.money(balance)} strong />
         </div>
 
+        <LimitField key={current.credit_limit_minor ?? 'none'} customer={current} />
+
         <div className="min-h-0 flex-1 overflow-y-auto p-16">
           {statement.isLoading ? (
             <LoadingList rows={3} rowClassName="h-control-lg" />
@@ -392,6 +442,34 @@ function StatementSheet({ customer, onClose }: { customer: Customer; onClose: ()
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** The most this customer may owe. The till refuses a credit sale that would pass it. */
+function LimitField({ customer }: { customer: Customer }) {
+  const i18n = useI18n();
+  const update = useUpdateCustomer();
+  const [raw, setRaw] = useState(customer.credit_limit_minor ?? '');
+  const changed = raw !== (customer.credit_limit_minor ?? '');
+  return (
+    <form
+      className="flex flex-none flex-wrap items-end gap-10 border-b border-line px-16 py-12"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed) update.mutate({ id: customer.id, body: { credit_limit_minor: raw === '' ? null : raw } });
+      }}
+    >
+      <TextField
+        label={i18n.t('customers.limit')}
+        inputMode="numeric"
+        dir="ltr"
+        size={10}
+        value={raw}
+        onChange={(event) => setRaw(digitsOnly(event.target.value).slice(0, 12))}
+      />
+      <Button type="submit" variant="secondary" disabled={!changed || update.isPending}>{i18n.t('customers.saveLimit')}</Button>
+      <span className="basis-full text-ar-sm text-text-muted">{i18n.t('customers.limitHint')}</span>
+    </form>
   );
 }
 

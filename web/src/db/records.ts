@@ -291,6 +291,8 @@ export interface CustomerRecord {
   phone: string;
   isActive: boolean;
   updatedAt: string;
+  /** The most they may owe; null or absent for no limit (batch 77). */
+  creditLimitMinor?: MoneyString | null;
   /** What they owe, as of the last sync and this till's own sales since. */
   balanceMinor?: MoneyString;
 }

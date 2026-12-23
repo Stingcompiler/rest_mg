@@ -262,4 +262,6 @@ export interface ServerCustomer {
   phone?: string;
   is_active: boolean;
   server_updated_at?: string;
+  /** Null for no limit; absent from a server before batch 77. */
+  credit_limit_minor?: string | null;
 }

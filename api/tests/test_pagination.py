@@ -129,8 +129,9 @@ class CustomerPagingTests(TestCase):
         # The balances are annotated in SQL. If this regresses to a pair of
         # queries per row, twelve customers would blow well past this ceiling.
         # The count stays flat as customers are added -- that is the property
-        # under test, not the exact number.
-        with self.assertNumQueries(4):
+        # under test, not the exact number. Three of them age the debt of
+        # everyone the filter matched, at once (batch 77).
+        with self.assertNumQueries(7):
             self.client.get("/api/v1/customers/?limit=12")
 
     def test_the_outstanding_total_covers_everyone_not_just_the_page(self):

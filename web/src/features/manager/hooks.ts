@@ -218,6 +218,14 @@ export function useCreateCustomer() {
   });
 }
 
+export function useUpdateCustomer() {
+  const invalidate = useCustomerInvalidator();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Parameters<typeof customersApi.update>[1] }) => customersApi.update(id, body),
+    onSuccess: invalidate,
+  });
+}
+
 export function useRetireCustomer() {
   const invalidate = useCustomerInvalidator();
   return useMutation({ mutationFn: (id: string) => customersApi.retire(id), onSuccess: invalidate });

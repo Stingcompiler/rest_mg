@@ -25,8 +25,10 @@ describe('font preloading', () => {
     expect(options(family)).not.toMatch(/preload:\s*false/);
   });
 
-  it('does not preload IBM Plex Sans, which only English needs', () => {
-    expect(options('IBM_Plex_Sans')).toMatch(/preload:\s*false/);
+  it('does not load IBM Plex Sans beside the Arabic family (batch 88)', () => {
+    // The Arabic family carries Plex Sans's own Latin letters, and an English
+    // page downloads them anyway: the second copy was 39KB for the same shapes.
+    expect(layout).not.toMatch(/IBM_Plex_Sans\b/);
   });
 
   it('does not load Tajawal at all', () => {
@@ -62,7 +64,7 @@ describe('the Arabic interface face (batch 27)', () => {
     expect(layout).not.toMatch(/\bCairo\(|import \{[^}]*\bCairo\b/);
   });
 
-  it.each(['IBM_Plex_Mono', 'IBM_Plex_Sans'])('gives %s no Arial stand-in that would draw Arabic', (family) => {
+  it.each(['IBM_Plex_Mono', 'IBM_Plex_Sans_Arabic'])('gives %s no Arial stand-in that would draw Arabic', (family) => {
     // next/font adds a fallback face built on the device's Arial. Arial has
     // Arabic glyphs, so it drew every Arabic-Indic price — enlarged 135% to
     // match the mono's metrics — before the stack reached the Arabic face:

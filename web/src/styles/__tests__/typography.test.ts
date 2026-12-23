@@ -62,11 +62,12 @@ describe('Arabic text in an English interface', () => {
     // has no Arabic glyphs, so without the Arabic face in the Latin stack
     // those names fell through to whatever the device had (found verifying
     // batch 10). The face is IBM Plex Sans Arabic since batch 27.
-    // Since batch 70 the language sets --font-ui itself: Plex Sans leads in an
-    // English block, with the Arabic face behind it.
-    const latin = rule(/:root\[lang='en'\]/).match(/--font-ui:([^;]*);/)?.[1] ?? '';
-    expect(latin).toMatch(/var\(--font-plex-sans\)/);
-    expect(latin).toMatch(/var\(--font-plex-arabic\)/);
+    // Since batch 88 both languages are drawn by the one family, which has
+    // Plex Sans's Latin letters, so no English rule may name another face.
+    const css = readFileSync(resolve(SRC, 'styles/design-tokens.css'), 'utf-8');
+    const faces = [...css.matchAll(/--font-ui:([^;]*);/g)].map((match) => match[1]);
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) expect(face.trim()).toMatch(/^var\(--font-plex-arabic\)/);
   });
 
   it('switches back to the Arabic face inside a lang="ar" block', () => {

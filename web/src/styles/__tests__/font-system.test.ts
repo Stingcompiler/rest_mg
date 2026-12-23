@@ -2,7 +2,7 @@
  * The font system (batch 70; Design Reference v2.3 §2 and D-0007).
  *
  * Decision B, an established-brand exception, recorded in docs/DECISIONS.md as
- * D-0013: IBM Plex Sans Arabic and IBM Plex Sans for text, IBM Plex Mono for
+ * D-0013: IBM Plex Sans Arabic for text (both languages since batch 88), IBM Plex Mono for
  * every numeral, and Readex Pro for the logo and for titles of 1.5rem and up.
  * Self-hosted, font-display: swap, a system-ui fallback, and no family outside
  * that list. Three variables: --font-ui, --font-mono, --font-display.
@@ -35,13 +35,13 @@ const weightsOf = (family: string): number[] => {
 };
 
 describe('the families', () => {
-  it('are exactly Plex Sans Arabic, Plex Sans, Plex Mono and Readex Pro', () => {
+  it('are exactly Plex Sans Arabic, Plex Mono and Readex Pro', () => {
     const imported = /import \{([^}]*)\} from 'next\/font\/google'/.exec(layout)?.[1]?.split(',').map((s) => s.trim()).filter(Boolean).sort();
-    expect(imported).toEqual(['IBM_Plex_Mono', 'IBM_Plex_Sans', 'IBM_Plex_Sans_Arabic', 'Readex_Pro']);
+    expect(imported).toEqual(['IBM_Plex_Mono', 'IBM_Plex_Sans_Arabic', 'Readex_Pro']);
   });
 
   it('keep to the weights the decision allows: text 400–600 (700 left out), Mono 400/500/600, Readex 600 only', () => {
-    for (const family of ['IBM_Plex_Sans_Arabic', 'IBM_Plex_Sans']) {
+    for (const family of ['IBM_Plex_Sans_Arabic']) {
       const weights = weightsOf(family);
       expect(weights.length, family).toBeGreaterThan(0);
       expect(weights.length, `${family} weights`).toBeLessThanOrEqual(4);
@@ -52,9 +52,9 @@ describe('the families', () => {
   });
 
   it('swap while loading, and fall back to the system face, not to a stand-in', () => {
-    expect((layout.match(/display:\s*'swap'/g) ?? []).length).toBe(4);
+    expect((layout.match(/display:\s*'swap'/g) ?? []).length).toBe(3);
     // next/font's fallback faces are families of their own in document.fonts.
-    expect((layout.match(/adjustFontFallback:\s*false/g) ?? []).length).toBe(4);
+    expect((layout.match(/adjustFontFallback:\s*false/g) ?? []).length).toBe(3);
     expect(css).toMatch(/--font-ui:[^;]*system-ui/);
   });
 });

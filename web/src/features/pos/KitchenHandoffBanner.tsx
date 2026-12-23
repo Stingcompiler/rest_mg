@@ -54,12 +54,12 @@ export function KitchenHandoffBanner() {
 }
 
 /** When this till prints the kitchen's tickets by itself. */
-export function KitchenPaperChoice() {
+export function KitchenPaperChoice({ titled = true }: { titled?: boolean }) {
   const pos = usePos();
   const i18n = useI18n();
   return (
     <div className="flex flex-col gap-10">
-      <span className="text-ar-base font-medium">{i18n.t('pos.kitchenPaper.title')}</span>
+      {titled ? <span className="text-ar-base font-medium">{i18n.t('pos.kitchenPaper.title')}</span> : null}
       <SegmentedControl<KitchenPaper>
         ariaLabel={i18n.t('pos.kitchenPaper.title')}
         value={pos.kitchenPaper}
@@ -90,7 +90,7 @@ export function KitchenPaperDialog({ onClose }: { onClose(): void }) {
       >
         <h2 className="text-ar-lg font-semibold text-text">{i18n.t('pos.kitchenPaper.title')}</h2>
         <p className="text-ar-base text-text-muted">{i18n.t('pos.printer.simulatedHint')}</p>
-        <KitchenPaperChoice />
+        <KitchenPaperChoice titled={false} />
         <Button variant="secondary" size="lg" onClick={onClose}>
           {i18n.t('common.back')}
         </Button>

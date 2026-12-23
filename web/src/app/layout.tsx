@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Arabic, Readex_Pro } from 'next/font/google';
+import { IBM_Plex_Mono, IBM_Plex_Sans_Arabic, Readex_Pro } from 'next/font/google';
 
 import { DEFAULT_LOCALE, direction, t } from '@/i18n';
 
@@ -16,8 +16,9 @@ import './globals.css';
  */
 // The Arabic interface face (batch 27). Cairo set the same menu names about
 // 11% wider at the same visual size, and the till's phone grid ran out of
-// room; Plex Sans Arabic is narrower, and the same family as the numerals and
-// the English interface, so the three read as one.
+// room; Plex Sans Arabic is narrower, and of a piece with the numerals. It draws
+// the English interface too (batch 88): it carries Plex Sans's Latin letters, and
+// loading that family beside it was 39KB for the same shapes.
 const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ['arabic'],
   // 400, 500 and 600 (batch 70, D-0013): 700 was a fourth file of ~45KB that the
@@ -40,19 +41,6 @@ const readexPro = Readex_Pro({
   variable: '--font-readex-pro',
   display: 'swap',
   adjustFontFallback: false,
-  preload: false,
-});
-
-const plexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-plex-sans',
-  display: 'swap',
-  // No Arial stand-in: Arial has Arabic glyphs, and would draw the Arabic
-  // menu names in the English interface before the stack reached the Arabic
-  // face (batch 27).
-  adjustFontFallback: false,
-  // The English interface only. It loads when English is chosen.
   preload: false,
 });
 
@@ -114,7 +102,7 @@ const BOOTSTRAP = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = DEFAULT_LOCALE;
-  const fontVariables = `${plexArabic.variable} ${readexPro.variable} ${plexSans.variable} ${plexMono.variable}`;
+  const fontVariables = `${plexArabic.variable} ${readexPro.variable} ${plexMono.variable}`;
 
   return (
     <html

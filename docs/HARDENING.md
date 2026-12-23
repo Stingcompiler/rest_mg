@@ -74,10 +74,9 @@ apply.
   environment here can't drive. Mitigated meanwhile by the logical-direction lint
   rule (RTL/LTR mirror for free) and the live RTL/LTR/theme checks run in phases
   4, 7 and 11.
-- **The Capacitor Android shell** — the print transport contract (`TcpPrintService`)
-  and the whole print queue are done and tested against a fake; wiring the native
-  socket plugin and validating a real thermal printer (including Arabic code
-  pages) is on-hardware work.
+- **A real thermal printer** — the Android app (`android/`, batch 84) sends drawn
+  paper to port 9100 and is tested on an emulator against a socket; no paper has
+  come out of a real printer yet.
 - **Full SSR prefetch/hydration for `/manager`** — the routes are dynamic shells
   with client Query islands, the common Next + Query shape; server prefetch is a
   refinement.

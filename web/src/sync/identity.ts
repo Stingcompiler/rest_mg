@@ -10,6 +10,23 @@ export interface RestaurantIdentity {
   nameEn: string;
   phone: string;
   addressAr: string;
+  /** Where the restaurant delivers and for how much (batch 76). */
+  deliveryAreas?: DeliveryArea[];
+}
+
+export interface DeliveryArea {
+  name: string;
+  feeMinor: string;
+}
+
+function areasOf(value: unknown): DeliveryArea[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const areas = value.flatMap((row: { name_ar?: unknown; fee_minor?: unknown }) =>
+    typeof row?.name_ar === 'string' && /^\d+$/.test(String(row.fee_minor))
+      ? [{ name: row.name_ar, feeMinor: String(row.fee_minor) }]
+      : [],
+  );
+  return areas.length > 0 ? areas : undefined;
 }
 
 export function identityFromProfile(profile: unknown): RestaurantIdentity | null {
@@ -17,5 +34,11 @@ export function identityFromProfile(profile: unknown): RestaurantIdentity | null
   const row = profile as Record<string, unknown>;
   const text = (key: string) => (typeof row[key] === 'string' ? (row[key] as string) : '');
   if (!text('name_ar')) return null;
-  return { nameAr: text('name_ar'), nameEn: text('name_en'), phone: text('phone'), addressAr: text('address_ar') };
+  return {
+    nameAr: text('name_ar'),
+    nameEn: text('name_en'),
+    phone: text('phone'),
+    addressAr: text('address_ar'),
+    deliveryAreas: areasOf(row.delivery_areas),
+  };
 }

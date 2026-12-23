@@ -96,6 +96,7 @@ function orderToServer(order: OrderRecord) {
     customer_id: order.customerId,
     subtotal_minor: order.subtotalMinor,
     discount_minor: order.discountMinor,
+    delivery_fee_minor: order.deliveryFeeMinor ?? '0',
     total_minor: order.totalMinor,
     opened_at: order.openedAt,
     sent_at: order.sentAt,

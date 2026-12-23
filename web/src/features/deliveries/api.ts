@@ -52,10 +52,22 @@ export interface DeliveryOrder {
   customer_address: string;
   customer_area: string;
   customer_notes: string;
+  /** Absent on an answer from before batch 76. */
+  delivery_fee_minor?: string;
+  /** What the customer chose on the page: a promise, not a payment. */
+  payment_choice?: '' | 'cash' | 'transfer';
+  driver_name?: string;
   lines: DeliveryLine[];
 }
 
+export interface DriverCash {
+  drivers: { name: string; order_count: number; cash_minor: string; since: string | null }[];
+  /** Everyone who took an order out lately, to tap instead of typing. */
+  names: string[];
+}
+
 export const deliveriesApi = {
+  drivers: () => request<DriverCash>('orders/drivers'),
   // A delivery-only view (owner/manager/cashier), never the full order list.
   list: (query: { limit?: number; offset?: number } = {}) => {
     const params = new URLSearchParams();
@@ -65,9 +77,9 @@ export const deliveriesApi = {
     return request<Page<DeliveryOrder>>(`orders/deliveries${qs ? `?${qs}` : ''}`);
   },
   /** `reason` is required by the server when cancelling. */
-  setStatus: (id: string, delivery_status: DeliveryStatus, reason?: string) =>
+  setStatus: (id: string, delivery_status: DeliveryStatus, extra: { reason?: string; driver_name?: string } = {}) =>
     request<DeliveryOrder>(`orders/${id}/delivery-status`, {
       method: 'POST',
-      body: JSON.stringify(reason ? { delivery_status, reason } : { delivery_status }),
+      body: JSON.stringify({ delivery_status, ...extra }),
     }),
 };

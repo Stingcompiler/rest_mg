@@ -42,6 +42,11 @@ export interface OrderableItem {
   is_available: boolean;
 }
 
+export interface DeliveryArea {
+  name_ar: string;
+  fee_minor: string;
+}
+
 interface CartLine {
   item: OrderableItem;
   qty: number;
@@ -57,6 +62,8 @@ interface CartApi {
   pickupAddress?: string;
   /** The opening hours, to say when an order sent while closed is confirmed (batch 30). */
   hours: HoursRow[];
+  areas: DeliveryArea[];
+  transferDetails: string;
   lines: CartLine[];
   count: number;
   subtotalMinor: bigint;
@@ -78,6 +85,8 @@ export function useCart(): CartApi {
 /** Fired when an order is placed, so the page's status card can show it. */
 export const ORDER_PLACED_EVENT = 'sp-order-placed';
 
+const NO_AREAS: DeliveryArea[] = [];
+
 export function CartProvider({
   children,
   ordering,
@@ -85,12 +94,16 @@ export function CartProvider({
   menu,
   pickupAddress,
   hours = [],
+  areas = NO_AREAS,
+  transferDetails = '',
 }: {
   children: React.ReactNode;
   ordering: boolean;
   slug?: string;
   pickupAddress?: string;
   hours?: HoursRow[];
+  areas?: DeliveryArea[];
+  transferDetails?: string;
   /** Every dish on the page, to rebuild a saved cart from (batch 14). */
   menu?: OrderableItem[];
 }) {
@@ -112,6 +125,8 @@ export function CartProvider({
       slug,
       pickupAddress,
       hours,
+      areas,
+      transferDetails,
       lines,
       count,
       subtotalMinor,
@@ -141,7 +156,7 @@ export function CartProvider({
         setSheetOpen(true);
       },
     };
-  }, [lines, ordering, slug, pickupAddress, hours]);
+  }, [lines, ordering, slug, pickupAddress, hours, areas, transferDetails]);
 
   return (
     <CartContext.Provider value={api}>
@@ -329,15 +344,17 @@ interface Draft {
   address: string;
   area: string;
   notes: string;
+  payment: 'cash' | 'transfer';
 }
 
-const EMPTY_DRAFT: Draft = { fulfilment: 'delivery', name: '', phone: '', address: '', area: '', notes: '' };
+const EMPTY_DRAFT: Draft = { payment: 'cash', fulfilment: 'delivery', name: '', phone: '', address: '', area: '', notes: '' };
 
 interface PlacedSummary {
   number: string;
   totalMinor: bigint;
   phone: string;
   fulfilment: Fulfilment;
+  payByTransfer: boolean;
 }
 
 function FormStep({
@@ -352,11 +369,20 @@ function FormStep({
   onDone: (summary: PlacedSummary) => void;
 }) {
   const cart = useCart();
-  const set = (field: keyof Draft) => (value: string) => onDraft({ ...draft, [field]: value });
+  const set = (field: keyof Draft) => (value: string) => {
+    onDraft({ ...draft, [field]: value });
+    // A complaint about a field goes once it is being fixed (batch 76).
+    setProblems(({ [field as OrderField]: _fixed, ...rest }) => rest);
+  };
   // One message per field, next to it, and focus on the first one to fix. A
   // single sentence used to cover every field (batch 14).
   const [problems, setProblems] = useState<Partial<Record<OrderField, string>>>({});
-  const fields = { name: useRef<HTMLInputElement>(null), phone: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null) };
+  const fields = { name: useRef<HTMLInputElement>(null), phone: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null), area: useRef<HTMLSelectElement>(null) };
+  const byArea = draft.fulfilment === 'delivery' && cart.areas.length > 0;
+  const chosenArea = byArea ? cart.areas.find((area) => area.name_ar === draft.area) : undefined;
+  // Shown to the customer; the server adds its own fee for the area.
+  const feeMinor = BigInt(chosenArea?.fee_minor ?? '0');
+  const payByTransfer = draft.payment === 'transfer' && cart.transferDetails !== '';
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   // One key per checkout attempt, kept across retries of the same attempt: a
@@ -366,7 +392,7 @@ function FormStep({
 
   const submit = async () => {
     setError(null);
-    const found = validateOrderForm(draft, draft.fulfilment);
+    const found = validateOrderForm(draft, draft.fulfilment, cart.areas);
     setProblems(Object.fromEntries(found.map((problem) => [problem.field, label(problem.key)])));
     if (found.length > 0) {
       fields[found[0]!.field].current?.focus();
@@ -387,6 +413,7 @@ function FormStep({
           customer_address: draft.fulfilment === 'pickup' ? '' : draft.address.trim(),
           customer_area: draft.fulfilment === 'pickup' ? '' : draft.area.trim(),
           customer_notes: draft.notes.trim(),
+          payment_choice: payByTransfer ? 'transfer' : 'cash',
           ...(cart.slug ? { slug: cart.slug } : {}),
           items: cart.lines.map((l) => ({ item_id: l.item.id, qty: l.qty })),
         }),
@@ -417,6 +444,7 @@ function FormStep({
         id: String(body.id),
         number: String(body.number),
         placedAt: Date.now(),
+        payByTransfer,
       });
       window.dispatchEvent(new Event(ORDER_PLACED_EVENT));
       onDone({
@@ -424,6 +452,7 @@ function FormStep({
         totalMinor: BigInt(body.total_minor ?? cart.subtotalMinor),
         phone: dialable,
         fulfilment: draft.fulfilment,
+        payByTransfer,
       });
     } catch {
       setError(label('landing.order.error'));
@@ -495,6 +524,34 @@ function FormStep({
         </Field>
         {draft.fulfilment === 'delivery' ? (
           <>
+        <Field label={label('landing.form.area')}>
+          {byArea ? (
+            <select
+              ref={fields.area}
+              className={inputClass}
+              value={chosenArea ? draft.area : ''}
+              onChange={(e) => set('area')(e.target.value)}
+              {...invalid('area')}
+            >
+              <option value="" disabled>{label('landing.form.areaChoose')}</option>
+              {cart.areas.map((area) => (
+                <option key={area.name_ar} value={area.name_ar}>
+                  {area.fee_minor === '0'
+                    ? label('landing.form.areaFree', { area: area.name_ar })
+                    : label('landing.form.areaFee', { area: area.name_ar, fee: money(BigInt(area.fee_minor)) })}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className={inputClass}
+              value={draft.area}
+              onChange={(e) => set('area')(e.target.value)}
+              autoComplete="address-level2"
+            />
+          )}
+          {problem('area')}
+        </Field>
         <Field label={label('landing.form.address')}>
           <input
             ref={fields.address}
@@ -506,14 +563,6 @@ function FormStep({
           />
           {problem('address')}
         </Field>
-        <Field label={label('landing.form.area')}>
-          <input
-            className={inputClass}
-            value={draft.area}
-            onChange={(e) => set('area')(e.target.value)}
-            autoComplete="address-level2"
-          />
-        </Field>
           </>
         ) : cart.pickupAddress ? (
           <p className="rounded-md border border-line p-12 text-ar-sm text-text-muted">
@@ -524,17 +573,47 @@ function FormStep({
           <textarea className={`${inputClass} py-10`} value={draft.notes} onChange={(e) => set('notes')(e.target.value)} rows={2} />
         </Field>
 
+        {cart.transferDetails ? (
+          <div role="radiogroup" aria-label={label('landing.pay.title')} className="flex flex-col gap-6 text-ar-sm text-text-muted">
+            {label('landing.pay.title')}
+            <div className="grid grid-cols-2 gap-8">
+              {(['cash', 'transfer'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.payment === option}
+                  onClick={() => onDraft({ ...draft, payment: option })}
+                  className={
+                    draft.payment === option
+                      ? 'min-h-control-lg rounded-md bg-ink text-ar-base font-semibold text-on-ink'
+                      : 'min-h-control-lg rounded-md border border-line text-ar-base text-text-muted hover:border-gold-soft'
+                  }
+                >
+                  {label(option === 'cash' ? 'landing.pay.cash' : 'landing.pay.transfer')}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <ClosedNotice />
         <div className="flex flex-col gap-6 rounded-md bg-surface-2 p-12">
+          {chosenArea ? (
+            <div className="flex items-center justify-between text-ar-sm text-text-muted">
+              <span>{label('landing.form.fee')}</span>
+              <span className="numeric">{money(feeMinor)}</span>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between text-ar-base font-semibold">
             <span>{label('landing.cart.total')}</span>
             <span>
-              <span className="numeric text-gold">{money(cart.subtotalMinor)}</span>{' '}
+              <span className="numeric text-gold">{money(cart.subtotalMinor + feeMinor)}</span>{' '}
               <span className="text-ar-sm font-medium text-text-muted">{label('landing.currency')}</span>
             </span>
           </div>
           <span className="text-ar-sm text-text-muted">
-            {label(draft.fulfilment === 'pickup' ? 'landing.form.payAtCounter' : 'landing.form.payOnDelivery')}
+            {label(payByTransfer ? 'landing.pay.transferLater' : draft.fulfilment === 'pickup' ? 'landing.form.payAtCounter' : 'landing.form.payOnDelivery')}
           </span>
         </div>
 
@@ -594,6 +673,11 @@ function DoneStep({ placed, onClose }: { placed: PlacedSummary | null; onClose: 
       </p>
       {placed?.fulfilment === 'pickup' && cart.pickupAddress ? (
         <p className="text-ar-base font-medium">{label('landing.confirm.pickupAt', { address: cart.pickupAddress })}</p>
+      ) : null}
+      {placed?.payByTransfer && cart.transferDetails ? (
+        <p className="w-full break-words rounded-md border border-line p-12 text-ar-base font-medium">
+          {label('landing.pay.transferTo', { details: cart.transferDetails })}
+        </p>
       ) : null}
       <p className="text-ar-sm text-text-muted">{label('landing.confirm.track')}</p>
       <button

@@ -47,6 +47,7 @@ export interface PrintContext {
     table: string;
     subtotal: string;
     discount: string;
+    deliveryFee?: string;
     total: string;
     change: string;
     paid: string;
@@ -214,6 +215,9 @@ export function buildReceipt(order: Order, ctx: PrintContext): PrintDocument {
   blocks.push({ kind: 'row', primary: ctx.labels.subtotal, secondary: ctx.formatMoney(order.subtotal()) });
   if (snapshot.discountMinor > 0n) {
     blocks.push({ kind: 'row', primary: ctx.labels.discount, secondary: `-${ctx.formatMoney(snapshot.discountMinor)}` });
+  }
+  if (order.deliveryFee() > 0n) {
+    blocks.push({ kind: 'row', primary: ctx.labels.deliveryFee ?? '', secondary: ctx.formatMoney(order.deliveryFee()) });
   }
   blocks.push({ kind: 'row', primary: ctx.labels.total, secondary: ctx.formatMoney(order.total()), bold: true });
 

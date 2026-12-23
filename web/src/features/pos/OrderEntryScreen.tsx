@@ -51,6 +51,7 @@ import { DomainError, type OrderType } from '@/domain';
 import { takeFlash } from '@/lib/flash';
 import { KitchenHandoffBanner, KitchenPaperDialog } from './KitchenHandoffBanner';
 import { OpeningFloatDialog } from './OpeningFloatDialog';
+import { DeliveryFeeDialog } from './DeliveryFeeDialog';
 import { usePos } from './PosProvider';
 import { PosRail } from './PosRail';
 import { focusSearch, useShortcuts } from './useShortcuts';
@@ -80,6 +81,7 @@ export function OrderEntryScreen() {
   const liveLines = orderSnapshot?.lines.filter((line) => !line.isVoid) ?? [];
   const hasLines = liveLines.length > 0;
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [feeOpen, setFeeOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [paperOpen, setPaperOpen] = useState(false);
   // A line the kitchen has, waiting for the reason it is being taken off.
@@ -169,6 +171,16 @@ export function OrderEntryScreen() {
             onChange={pos.setOrderType}
             ariaLabel={i18n.t('pos.orderType.label')}
           />
+          {order.type === 'delivery' ? (
+            <button
+              type="button"
+              onClick={() => setFeeOpen(true)}
+              className="mt-8 flex min-h-control-md w-full items-center justify-between rounded-md border border-line px-12 text-ar-base text-accent"
+            >
+              {i18n.t(order.deliveryFee() > 0n ? 'pos.fee.label' : 'pos.fee.add')}
+              {order.deliveryFee() > 0n ? <Numeric className="font-semibold">{i18n.money(order.deliveryFee())}</Numeric> : null}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -226,6 +238,9 @@ export function OrderEntryScreen() {
                       tone: 'success' as const,
                     },
                   ]
+                : []),
+              ...(order.deliveryFee() > 0n
+                ? [{ label: i18n.t('pos.fee.label'), value: i18n.money(order.deliveryFee()) }]
                 : []),
             ]}
             totalLabel={i18n.t('pos.cart.total')}
@@ -463,6 +478,15 @@ export function OrderEntryScreen() {
       {pos.ready && pos.shift.needsOpeningFloat() ? <OpeningFloatDialog onConfirm={pos.setOpeningFloat} /> : null}
 
       {toast ? <Toast message={toast} onDismiss={() => setToast(null)} /> : null}
+
+      {feeOpen && order ? (
+        <DeliveryFeeDialog
+          areas={pos.deliveryAreas}
+          currentMinor={order.deliveryFee()}
+          onApply={pos.setDeliveryFee}
+          onClose={() => setFeeOpen(false)}
+        />
+      ) : null}
 
       {discountOpen && order ? (
         <DiscountSheet

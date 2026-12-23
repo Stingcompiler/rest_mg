@@ -51,6 +51,8 @@ export interface RevenueReport {
   by_type: Record<string, number>;
   /** The rest of the flow: money still owed, given away, or lost. */
   discount_minor: string;
+  /** Inside the gross: charged for delivery, not for food (batch 76). */
+  delivery_fees_minor?: string;
   by_type_minor: Record<string, string>;
   by_channel_minor: Record<string, string>;
   unpaid_order_count: number;
@@ -207,6 +209,10 @@ export interface RestaurantProfile {
   hours: HoursRow[];
   photos: unknown[];
   delivery_links: unknown[];
+  /** Where the restaurant delivers, and for how much (batch 76). */
+  delivery_areas: { name_ar: string; fee_minor: string }[];
+  /** The account customers send a transfer to; shown on the page. */
+  transfer_details: string;
   landing_page_enabled: boolean;
   /** Whether the published page takes delivery orders. Off by default. */
   online_ordering_enabled: boolean;

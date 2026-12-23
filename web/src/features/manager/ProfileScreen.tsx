@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { WEEK_ORDER, dayName, type HoursRow } from '@/lib/hours';
 import { IMAGE_ACCEPT, checkImageFile, imageProblemKey, isRefusedImage } from '@/lib/images';
+import { DeliverySettings, areasProblem, toSavedAreas } from './DeliverySettings';
 import { ManagerShell } from './ManagerShell';
 import { useBranding, useProfile, useUpdateProfile } from './hooks';
 import type { RestaurantProfile } from './api';
@@ -77,6 +78,8 @@ function ProfileForm({ profile }: { profile: RestaurantProfile }) {
         phone: form.phone,
         whatsapp: form.whatsapp,
         hours: toSavedHours(form.hours),
+        delivery_areas: toSavedAreas(form.delivery_areas),
+        transfer_details: form.transfer_details.trim(),
         landing_page_enabled: form.landing_page_enabled,
         // Always sent: the server treats a missing flag as off.
         online_ordering_enabled: form.online_ordering_enabled,
@@ -97,7 +100,7 @@ function ProfileForm({ profile }: { profile: RestaurantProfile }) {
             fields.clear();
           }}
           saving={update.isPending}
-          saveDisabled={hoursError !== null}
+          saveDisabled={hoursError !== null || areasProblem(form.delivery_areas) !== null}
         />
       ) : null}
       {(update.isSuccess && !dirty) || update.isError ? (
@@ -129,6 +132,13 @@ function ProfileForm({ profile }: { profile: RestaurantProfile }) {
       </div>
 
       <HoursEditor rows={form.hours} onChange={(rows) => field('hours', rows)} error={hoursError} />
+
+      <DeliverySettings
+        areas={form.delivery_areas}
+        onAreas={(rows) => field('delivery_areas', rows)}
+        transfer={form.transfer_details}
+        onTransfer={(value) => field('transfer_details', value)}
+      />
 
       <div className="flex items-center justify-between rounded-lg border border-line bg-surface p-16">
         <span className="text-ar-base font-medium">{i18n.t('manager.profile.landingEnabled')}</span>

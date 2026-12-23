@@ -21,7 +21,7 @@
  */
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, BellRing, Banknote, Clock, MapPin, Phone, StickyNote, Truck, X } from 'lucide-react';
+import { ArrowRight, BellRing, Banknote, Bike, Clock, Landmark, MapPin, Phone, StickyNote, Truck, X } from 'lucide-react';
 
 import { BrandMark, Button, ConfirmDialog, CountBadge, EmptyState, ErrorState, IconButton, LoadingList, Pager, SettingsMenu, StatusChip } from '@/components';
 import { describeError } from '@/lib/describeError';
@@ -35,6 +35,7 @@ import { ARRIVAL_KEYS } from '@/features/alerts/memory';
 import { orderRepository, shiftRepository } from '@/db';
 import { useDeliveries, useSetDeliveryStatus } from './hooks';
 import { isOverdue, isPickup, nextStep, waitingOnKitchen } from './fulfilment';
+import { DriverCash, DriverDialog } from './DriverDialog';
 import { canCollect, collectableRecord } from './collect';
 import type { DeliveryOrder, DeliveryStatus } from './api';
 
@@ -168,6 +169,8 @@ export function DeliveriesScreen() {
               </button>
             ) : null}
 
+            <DriverCash />
+
             {mine.length ? (
               <section className="flex flex-col gap-10">
                 {/* The count as a badge: «· ٢» read as «٢٠», the dot beside an
@@ -225,6 +228,7 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
   // Cancelling a customer's order took one tap and recorded no reason; a
   // mis-tap dropped the order for good (user-experience review, batch 11).
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [choosingDriver, setChoosingDriver] = useState(false);
 
   // Hand the till a copy of the order and open its payment screen there.
   const collect = async () => {
@@ -302,6 +306,18 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
             </span>
           </span>
         )}
+        {order.driver_name ? (
+          <span className="flex items-center gap-6 text-text-muted">
+            <Bike size={14} className="flex-none" />
+            {i18n.t('deliveries.driver.with', { name: order.driver_name })}
+          </span>
+        ) : null}
+        {order.payment_choice === 'transfer' && canCollect(order) ? (
+          <span className="flex items-center gap-6 font-medium text-credit">
+            <Landmark size={14} className="flex-none" />
+            {i18n.t('deliveries.willTransfer')}
+          </span>
+        ) : null}
         {overdue ? (
           <span role="status" className="flex items-center gap-6 font-semibold text-danger">
             <Clock size={14} />
@@ -326,6 +342,12 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
             <span className="numeric text-text-muted">{money(line.line_total_minor)}</span>
           </li>
         ))}
+        {BigInt(order.delivery_fee_minor ?? '0') > 0n ? (
+          <li className="flex justify-between text-text-muted">
+            <span>{i18n.t('pos.fee.label')}</span>
+            <span className="numeric">{money(order.delivery_fee_minor!)}</span>
+          </li>
+        ) : null}
       </ul>
 
       <div className="flex items-center justify-between border-t border-line pt-10">
@@ -349,7 +371,9 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
           {next && !waiting ? (
             <Button
               variant="primary"
-              onClick={() => setStatus.mutate({ id: order.id, status: next })}
+              onClick={() =>
+                next === 'out_for_delivery' ? setChoosingDriver(true) : setStatus.mutate({ id: order.id, status: next })
+              }
               disabled={setStatus.isPending}
             >
               {i18n.t(`deliveries.advance.${next}` as never)}
@@ -369,7 +393,7 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
               {i18n.t('deliveries.cancel')}
             </span>
           </Button>
-          {refusal && !confirmingCancel ? (
+          {refusal && !confirmingCancel && !choosingDriver ? (
             <span role="status" aria-live="polite" className="w-full text-ar-sm text-danger">
               {refusal}
             </span>
@@ -378,6 +402,23 @@ function OrderCard({ order }: { order: DeliveryOrder }) {
             <span role="alert" className="w-full text-ar-sm text-danger">
               {i18n.t('deliveries.collectFailed')}
             </span>
+          ) : null}
+          {choosingDriver ? (
+            <DriverDialog
+              number={order.number}
+              pending={setStatus.isPending}
+              error={refusal}
+              onClose={() => {
+                setChoosingDriver(false);
+                setStatus.reset();
+              }}
+              onConfirm={(driver) =>
+                setStatus.mutate(
+                  { id: order.id, status: 'out_for_delivery', driver },
+                  { onSuccess: () => setChoosingDriver(false) },
+                )
+              }
+            />
           ) : null}
           <ConfirmDialog
             open={confirmingCancel}

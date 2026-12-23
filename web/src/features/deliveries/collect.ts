@@ -60,6 +60,7 @@ export function collectableRecord(
       qty: line.qty,
     });
   }
+  if (bill.type === 'delivery') bill.setDeliveryFee(BigInt(order.delivery_fee_minor ?? '0'));
   // Already with the kitchen: the bill is "sent", ready to take payment.
   bill.send();
   const record = orderToRecord(bill);

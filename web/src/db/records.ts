@@ -70,6 +70,8 @@ export interface OrderRecord {
   customerId: string | null;
   subtotalMinor: MoneyString;
   discountMinor: MoneyString;
+  /** Absent before batch 76. */
+  deliveryFeeMinor?: MoneyString;
   totalMinor: MoneyString;
   /** Denormalised for the open-orders list — added by migration v2, backfilled. */
   itemCount: number;

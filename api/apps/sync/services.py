@@ -332,6 +332,7 @@ def _write_order(data: dict, device, branch=None, existing: Order | None = None)
         customer_id=data.get("customer_id"),
         subtotal_minor=data["subtotal_minor"],
         discount_minor=data.get("discount_minor", 0),
+        delivery_fee_minor=data.get("delivery_fee_minor", 0),
         total_minor=data["total_minor"],
         opened_at=data["opened_at"],
         sent_at=data.get("sent_at"),

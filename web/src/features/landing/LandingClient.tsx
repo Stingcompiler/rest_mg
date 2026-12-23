@@ -38,7 +38,7 @@ import { useModalDialog } from '@/lib/useModalDialog';
 import { browserStorage } from './browserStorage';
 import { orderingClosedKey, phoneHref, whatsappHref, type Contact } from './contact';
 import { forgetOrder, recallOrder, type PlacedOrder } from './lastOrder';
-import { CartProvider, ORDER_PLACED_EVENT, QtyPill, useCart } from './OrderFlow';
+import { CartProvider, ORDER_PLACED_EVENT, QtyPill, useCart, type DeliveryArea } from './OrderFlow';
 import { activeSection, readingLine } from './menuSpy';
 import { pageLoadFailure, type PageLoadFailure } from './pageLoad';
 import { FINISHED_STATUSES, customerStatusKey } from './statusText';
@@ -81,6 +81,10 @@ interface Landing {
   slug?: string;
   /** Whether the page takes delivery orders; the menu is public either way. */
   online_ordering_enabled?: boolean;
+  /** Where it delivers and for how much; empty when the fee is agreed by phone. */
+  delivery_areas?: DeliveryArea[];
+  /** The account to send a transfer to; paying by transfer is offered only with it. */
+  transfer_details?: string;
   menu: LandingCategory[];
   featured: LandingItem[];
 }
@@ -175,11 +179,13 @@ function Landing({ data }: { data: Landing }) {
       menu={allItems}
       pickupAddress={data.address_ar || undefined}
       hours={data.hours}
+      areas={data.delivery_areas}
+      transferDetails={data.transfer_details}
     >
       <main dir="rtl" lang="ar" className="min-h-dvh bg-bg text-text">
       <TopBar data={data} ordering={ordering} onOrder={() => scrollTo(ordering ? 'menu' : 'order')} />
 
-      <OrderStatus slug={data.slug ?? '_'} />
+      <OrderStatus slug={data.slug ?? '_'} transferDetails={data.transfer_details} />
 
       {/* Hero. Shorter on a phone, and shorter still without a photo: an empty
           ink block two thirds of the screen tall kept every dish below the
@@ -1019,7 +1025,7 @@ function LandingSkeleton() {
  * hours after placing it (batch 14). It asks the server every half minute
  * until the order is delivered or cancelled.
  */
-function OrderStatus({ slug }: { slug: string }) {
+function OrderStatus({ slug, transferDetails }: { slug: string; transferDetails?: string }) {
   const [order, setOrder] = useState<PlacedOrder | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -1062,6 +1068,9 @@ function OrderStatus({ slug }: { slug: string }) {
         <span className="flex flex-wrap items-baseline gap-x-10 gap-y-2">
           <span className="text-ar-md font-semibold">{label('landing.status.title', { number: order.number })}</span>
           {key ? <span className="text-ar-sm text-on-ink-muted">{label(key)}</span> : null}
+          {order.payByTransfer && transferDetails && !(status && FINISHED_STATUSES.has(status)) ? (
+            <span className="w-full break-words text-ar-sm">{label('landing.pay.transferTo', { details: transferDetails })}</span>
+          ) : null}
         </span>
         <IconButton
           variant="quiet"

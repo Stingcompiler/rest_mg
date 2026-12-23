@@ -18,6 +18,7 @@ export {
 
 export { OrderLine, type OrderLineSnapshot, type NewLineInput } from './OrderLine';
 export { Payment, type PaymentSnapshot, type NewPaymentInput } from './Payment';
+export { referenceKey } from './reference';
 export { MenuItem, type MenuItemSnapshot } from './MenuItem';
 export { Order, type OrderSnapshot, type NewOrderInput, type KitchenChange, type KitchenSend } from './Order';
 export { CartSession } from './CartSession';

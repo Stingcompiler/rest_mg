@@ -6,7 +6,7 @@
  * neither does. A closed order that was never queued for sync cannot exist.
  */
 import { STORES } from '../schema';
-import { newId } from '@/domain';
+import { newId, referenceKey } from '@/domain';
 import type { KitchenHandoffRecord, NewKitchenHandoff, OrderRecord, OrderStatus } from '../records';
 import { getAll, request, txDone } from '../idb';
 import { enqueue } from '../outbox';
@@ -26,6 +26,13 @@ function withItemCount(order: OrderRecord): OrderRecord {
     .filter((line) => !line.isVoid)
     .reduce((sum, line) => sum + line.qty, 0);
   return { ...order, itemCount };
+}
+
+/** An earlier transfer with the same reference: which bill, how much, when. */
+export interface ReferenceUse {
+  orderNumber: string;
+  amountMinor: string;
+  takenAt: string;
 }
 
 export class OrderRepository {
@@ -88,6 +95,40 @@ export class OrderRepository {
   async listOpen(): Promise<OrderRecord[]> {
     const byStatus = await Promise.all(WORKING.map((status) => this.listByStatus(status)));
     return byStatus.flat().sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+  }
+
+  /**
+   * The last transfer on this device with the same reference, or null. Read bill
+   * by bill, so the till never holds its whole history in memory for one check.
+   * Another till's transfers are not here: the server flags those to the manager.
+   */
+  async findReference(reference: string): Promise<ReferenceUse | null> {
+    const key = referenceKey(reference);
+    if (!key) return null;
+    const db = await this.db();
+    const tx = db.transaction(STORES.orders, 'readonly');
+    return new Promise((resolve, reject) => {
+      let found: ReferenceUse | null = null;
+      const cursor = tx.objectStore(STORES.orders).openCursor();
+      cursor.onerror = () => reject(cursor.error);
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) {
+          resolve(found);
+          return;
+        }
+        const order = row.value as OrderRecord;
+        if (order.status !== 'void') {
+          for (const payment of order.payments) {
+            if (!payment.reference || referenceKey(payment.reference) !== key) continue;
+            if (!found || payment.takenAt > found.takenAt) {
+              found = { orderNumber: order.number, amountMinor: payment.amountMinor, takenAt: payment.takenAt };
+            }
+          }
+        }
+        row.continue();
+      };
+    });
   }
 
   // `syncedAt` is written by the outbox's `acknowledge`, in the same transaction

@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   UserPlus, UserCog, UserMinus, UserCheck,
   UtensilsCrossed, Pencil, Trash2, Image as ImageIcon,
-  FolderPlus, FolderMinus, Tag, Truck,
+  FolderPlus, FolderMinus, Tag, Truck, ArrowLeftRight,
 } from 'lucide-react';
 
 import { auditValueKey } from './auditValues';
@@ -40,6 +40,7 @@ const ICON: Record<AuditAction, React.ReactNode> = {
   'category.deactivated': <FolderMinus size={18} className="text-danger" />,
   'price.bulk': <Tag size={18} className="text-warning" />,
   'delivery.status': <Truck size={18} className="text-accent" />,
+  'transfer.reviewed': <ArrowLeftRight size={18} className="text-accent" />,
 };
 
 export function ActivityLog({ query = {} }: { query?: AuditQuery }) {

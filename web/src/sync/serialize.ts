@@ -80,6 +80,7 @@ function paymentToServer(payment: PaymentRecord) {
     change_minor: payment.changeMinor,
     reference: payment.reference,
     customer_id: serverCustomerId(payment.customerId, payment.method),
+    unconfirmed: payment.unconfirmed ?? false,
     taken_at: payment.takenAt,
   };
 }

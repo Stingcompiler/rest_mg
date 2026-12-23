@@ -13,7 +13,7 @@ export { hydrateOrder, orderToRecord, orderRecordToSnapshot } from './mappers';
 export { hashPin, verifyPin } from './pin';
 export * from './records';
 
-export { orderRepository, OrderRepository } from './repositories/orderRepository';
+export { orderRepository, OrderRepository, type ReferenceUse } from './repositories/orderRepository';
 export { kitchenHandoffRepository, KitchenHandoffRepository } from './repositories/kitchenHandoffRepository';
 export { menuRepository, MenuRepository } from './repositories/menuRepository';
 export { customerRepository, CustomerRepository } from './repositories/customerRepository';

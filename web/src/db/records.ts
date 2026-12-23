@@ -56,6 +56,8 @@ export interface PaymentRecord {
   changeMinor: MoneyString;
   reference: string;
   customerId: string | null;
+  /** Absent on payments taken before batch 73. */
+  unconfirmed?: boolean;
   takenAt: IsoTimestamp;
 }
 

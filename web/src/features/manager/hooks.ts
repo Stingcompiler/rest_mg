@@ -12,6 +12,7 @@ import {
   profileApi,
   reportsApi,
   staffApi,
+  transfersApi,
   type NewStaffAccount,
   type AuditQuery,
   type BrandingChange,
@@ -20,6 +21,8 @@ import {
   type NewSettlement,
   type RestaurantProfile,
   type StaffEdit,
+  type TransferQuery,
+  type TransferState,
 } from './api';
 
 export function useMe() {
@@ -37,6 +40,29 @@ export function useOrders(query: PageQuery = {}) {
     // Keep the current page on screen while the next one loads, so paging
     // does not flash an empty list between clicks.
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useTransfers(query: TransferQuery) {
+  return useQuery({
+    queryKey: ['transfers', query],
+    queryFn: () => transfersApi.list(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useShifts() {
+  return useQuery({ queryKey: ['shifts'], queryFn: transfersApi.shifts });
+}
+
+export function useReviewTransfer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, state }: { id: string; state: TransferState }) => transfersApi.review([id], state),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['transfers'] });
+      client.invalidateQueries({ queryKey: ['audit'] });
+    },
   });
 }
 

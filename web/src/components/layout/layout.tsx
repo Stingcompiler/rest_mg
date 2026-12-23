@@ -54,7 +54,9 @@ export function NavRailItem({ icon, label, active, onClick, badge, className, ex
       className={cn(
         // Mobile: share the bottom bar's width evenly. Desktop: the fixed rail cell.
         'flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-sm outline-none',
-        'md:h-rail-item-h md:w-rail-item-w md:flex-none md:gap-6',
+        // On a short tablet the cells give up height before one is pushed off the
+        // rail: with the drawer added, signing out had fallen below 800px (batch 74).
+        'md:h-rail-item-h md:min-h-control-lg md:w-rail-item-w md:flex-initial md:gap-6',
         // The rail sits on ink (batch 13): ivory labels, and the current
         // screen lifted with a gold edge.
         // ui-allow: the current screen’s edge on the navigation rail (functional active indicator)
@@ -99,7 +101,7 @@ export function NavRail({ children, footer, header }: NavRailProps) {
         'fixed inset-x-0 bottom-0 z-30 flex h-mobile-nav w-full flex-none flex-row items-stretch',
         'gap-2 border-t border-ink-2 bg-ink px-8',
         // Desktop: the vertical rail on the start edge, as before.
-        'md:static md:h-auto md:w-rail md:flex-col md:items-center md:gap-6 md:border-s md:border-t-0 md:px-0 md:py-12',
+        'md:static md:h-auto md:w-rail md:flex-col md:items-center md:overflow-y-auto md:gap-6 md:border-s md:border-t-0 md:px-0 md:py-12',
       )}
     >
       {header ? <div className="hidden md:flex md:justify-center md:pb-10">{header}</div> : null}

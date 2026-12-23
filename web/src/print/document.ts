@@ -9,7 +9,7 @@
  * same template prints correctly in Arabic and English.
  */
 import { EscPosBuilder, utf8Encoder, type Align, type Encoder } from './escpos';
-import type { KitchenSend, Order, Shift } from '@/domain';
+import { signedAmount, type KitchenSend, type Order, type Shift } from '@/domain';
 
 export type PrintBlock =
   | { kind: 'text'; text: string; align?: Align; bold?: boolean; size?: number }
@@ -71,6 +71,9 @@ export interface PrintContext {
     signature: string;
     orderType: Record<string, string>;
     paymentMethod: Record<string, string>;
+    openingFloat?: string;
+    /** Names of the drawer's movements, by kind (batch 74). */
+    movement?: Record<string, string>;
   };
 }
 
@@ -276,6 +279,20 @@ export function buildShiftReport(shift: Shift, ctx: PrintContext): PrintDocument
 
   blocks.push({ kind: 'feed', lines: 1 });
   blocks.push({ kind: 'text', text: ctx.labels.drawerSection, bold: true });
+  if (shift.openingFloatMinor > 0n && ctx.labels.openingFloat) {
+    blocks.push({ kind: 'row', primary: ctx.labels.openingFloat, secondary: ctx.formatMoney(shift.openingFloatMinor) });
+  }
+  // Each movement on its own line, with its note: this paper is where the owner
+  // reads what the drawer paid for.
+  for (const movement of shift.toSnapshot().movements ?? []) {
+    if (movement.isVoid) continue;
+    const label = ctx.labels.movement?.[movement.kind] ?? movement.kind;
+    blocks.push({
+      kind: 'row',
+      primary: movement.note ? `${label}: ${movement.note}` : label,
+      secondary: ctx.formatMoney(signedAmount(movement)),
+    });
+  }
   blocks.push({ kind: 'row', primary: ctx.labels.expectedCash, secondary: ctx.formatMoney(shift.expectedCash()) });
   blocks.push({ kind: 'row', primary: ctx.labels.countedCash, secondary: ctx.formatMoney(shift.countedCash()) });
   if (variance !== 0n) {

@@ -385,6 +385,7 @@ function StatementSheet({ customer, onClose }: { customer: Customer; onClose: ()
                 {i18n.t('customers.settle')}
               </Button>
             </div>
+            {method === 'cash' ? <span className="text-ar-sm text-text-muted">{i18n.t('customers.settleCashNote')}</span> : null}
             {error ? <span className="text-ar-sm text-danger">{error}</span> : null}
             {done && !error ? <span className="text-ar-sm text-success">{i18n.t('customers.settled_ok')}</span> : null}
           </div>

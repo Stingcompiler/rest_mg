@@ -24,6 +24,11 @@ class ShiftViewSet(viewsets.ViewSet):
         shifts = ShiftReadSerializer.queryset()
         if request.user.branch_id:
             shifts = shifts.filter(branch_id=request.user.branch_id)
+        window_from, window_to = parse_window(request.query_params)
+        if window_from:
+            shifts = shifts.filter(closed_at__gte=window_from)
+        if window_to:
+            shifts = shifts.filter(closed_at__lt=window_to)
         # The shared parser: a nonsense limit falls back, never 500s (review F09).
         limit, _ = parse_page(request.query_params, default=60, maximum=200)
         return Response(ShiftReadSerializer(shifts[:limit], many=True).data)

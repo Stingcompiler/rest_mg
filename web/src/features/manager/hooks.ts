@@ -51,8 +51,8 @@ export function useTransfers(query: TransferQuery) {
   });
 }
 
-export function useShifts() {
-  return useQuery({ queryKey: ['shifts'], queryFn: transfersApi.shifts });
+export function useShifts(period: { from?: string; to?: string } = {}) {
+  return useQuery({ queryKey: ['shifts', period], queryFn: () => transfersApi.shifts(period), placeholderData: keepPreviousData });
 }
 
 export function useReviewTransfer() {

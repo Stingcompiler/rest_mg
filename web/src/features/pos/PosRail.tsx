@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   LayoutGrid,
+  Banknote,
   ListOrdered,
   Truck,
   Utensils,
@@ -38,6 +39,7 @@ const ROUTES: Record<RailTarget, string> = {
   menu: '/pos/menu',
   reports: '/pos/report',
   sync: '/pos/sync',
+  drawer: '/pos/drawer',
   shift: '/pos/shift-close',
 };
 
@@ -103,6 +105,7 @@ export function PosRail({ active }: { active: RailTarget }) {
     reports: { icon: <BarChart3 size={24} />, label: i18n.t('pos.reports.title') },
     // What has not reached the server yet, and the button that sends it.
     sync: { icon: <CloudUpload size={24} />, label: i18n.t('pos.sync.title') },
+    drawer: { icon: <Banknote size={24} />, label: i18n.t('pos.drawer.title') },
     shift: { icon: <Clock size={24} />, label: i18n.t('pos.shift.close') },
   };
   const bar = phoneBar(active);

@@ -151,7 +151,7 @@ function boot() {
 
 describe('the till’s routes', () => {
   it('are every page under /pos', () => {
-    expect(tillRoutes()).toEqual(['/pos/', '/pos/menu/', '/pos/orders/', '/pos/payment/', '/pos/report/', '/pos/shift-close/', '/pos/sync/']);
+    expect(tillRoutes()).toEqual(['/pos/', '/pos/drawer/', '/pos/menu/', '/pos/orders/', '/pos/payment/', '/pos/report/', '/pos/shift-close/', '/pos/sync/']);
   });
 });
 

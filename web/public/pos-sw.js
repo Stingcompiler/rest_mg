@@ -31,7 +31,7 @@ const ASSET_CACHE = `${VERSION}-assets`;
 const HISTORY_CACHE = 'pos-shell-history';
 
 // Every screen of the till. A test holds this to the pages under app/(pos)/pos.
-const POS_ROUTES = ['/pos/', '/pos/menu/', '/pos/orders/', '/pos/payment/', '/pos/report/', '/pos/shift-close/', '/pos/sync/'];
+const POS_ROUTES = ['/pos/', '/pos/drawer/', '/pos/menu/', '/pos/orders/', '/pos/payment/', '/pos/report/', '/pos/shift-close/', '/pos/sync/'];
 const SHELL_URL = '/pos/';
 
 /** The router payload a static export serves beside each page. */

@@ -5,7 +5,7 @@
  * same transaction that writes it. An open shift lives on the device alone.
  */
 import { STORES } from '../schema';
-import type { ShiftRecord, ShiftStatus } from '../records';
+import type { SettlementRecord, ShiftRecord, ShiftStatus } from '../records';
 import { getAll, request, txDone } from '../idb';
 import { enqueue } from '../outbox';
 import { openDatabase } from '../open';
@@ -17,13 +17,15 @@ export class ShiftRepository {
     return openDatabase(this.dbName);
   }
 
-  async save(shift: ShiftRecord): Promise<void> {
+  /** A repayment taken with the shift's change is queued in the same write. */
+  async save(shift: ShiftRecord, settlement?: SettlementRecord): Promise<void> {
     const db = await this.db();
     const tx = db.transaction([STORES.shifts, STORES.outbox], 'readwrite');
     tx.objectStore(STORES.shifts).put(shift);
     if (shift.status === 'closed') {
       enqueue(tx, 'shift', shift);
     }
+    if (settlement) enqueue(tx, 'settlement', settlement);
     await txDone(tx);
   }
 

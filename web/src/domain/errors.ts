@@ -28,7 +28,11 @@ export type DomainErrorCode =
   | 'nothing_to_send'
   | 'order_has_payments'
   | 'payment_not_found'
-  | 'invalid_float';
+  | 'invalid_float'
+  | 'drawer_short'
+  | 'movement_note_required'
+  | 'movement_locked'
+  | 'exceeds_balance';
 
 export class DomainError extends Error {
   constructor(

@@ -28,6 +28,7 @@ import {
   type OrderRecord,
   type AvailabilityChangeRecord,
   type PriceChangeRecord,
+  type SettlementRecord,
   type ShiftRecord,
 } from '@/db';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -52,6 +53,7 @@ const TYPE_KEY = {
   shift: 'pos.sync.type.shift',
   price_change: 'pos.sync.type.price_change',
   availability: 'pos.sync.type.availability',
+  settlement: 'pos.sync.type.settlement',
 } as const;
 
 /**
@@ -73,8 +75,16 @@ function describe(
   if (entry.type === 'availability') {
     return { label: itemName((entry.payload as AvailabilityChangeRecord).itemId) };
   }
+  if (entry.type === 'settlement') {
+    const paid = entry.payload as SettlementRecord;
+    return { label: paid.customerName, amount: money(toMinor(paid.amountMinor)) };
+  }
   const change = entry.payload as PriceChangeRecord;
   return { label: itemName(change.itemId ?? ''), amount: money(toMinor(change.newPriceMinor)) };
+}
+
+function consequenceOf(type: OutboxRecord['type']): 'order' | 'shift' | 'settlement' | 'change' {
+  return type === 'price_change' || type === 'availability' ? 'change' : type;
 }
 
 export function SyncQueueScreen() {
@@ -222,7 +232,7 @@ export function SyncQueueScreen() {
                   );
                   const isRefused = entry.lastError !== null;
                   const isKept = isRefused && isOutboxHeld(entry);
-                  const kind = entry.type === 'order' ? 'order' : entry.type === 'shift' ? 'shift' : 'change';
+                  const kind = consequenceOf(entry.type);
                   return (
                     <div
                       key={entry.id}
@@ -331,7 +341,7 @@ export function SyncQueueScreen() {
         body={
           discarding
             ? i18n.t(
-                `pos.sync.discardConsequence.${discarding.type === 'order' ? 'order' : discarding.type === 'shift' ? 'shift' : 'change'}` as const,
+                `pos.sync.discardConsequence.${consequenceOf(discarding.type)}` as const,
               )
             : undefined
         }

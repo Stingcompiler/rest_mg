@@ -28,8 +28,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.catalog.models import AvailabilityChange, MenuItem, PriceChange
+from apps.customers.models import CustomerSettlement
 from apps.orders.models import Order, OrderLine, Payment
-from apps.shifts.models import CashCount, Shift
+from apps.shifts.models import CashCount, CashMovement, Shift
 from apps.sync.serializers import RECORD_SERIALIZERS
 
 ACCEPTED = "accepted"
@@ -55,6 +56,7 @@ MODELS_BY_TYPE = {
     "shift": Shift,
     "price_change": PriceChange,
     "availability": AvailabilityChange,
+    "settlement": CustomerSettlement,
 }
 
 
@@ -136,6 +138,7 @@ def _apply_record(record: dict, device, branch, *, lock: bool) -> RecordResult:
         "shift": _write_shift,
         "price_change": _write_price_change,
         "availability": _write_availability,
+        "settlement": _write_settlement,
     }[record_type]
     try:
         with transaction.atomic():
@@ -377,6 +380,7 @@ def _write_order(data: dict, device, branch=None, existing: Order | None = None)
 
 def _write_shift(data: dict, device, branch=None, existing: Shift | None = None) -> Shift:
     counts = data.pop("counts")
+    movements = data.pop("movements")
 
     shift = Shift.objects.create(
         id=data["id"],
@@ -408,12 +412,44 @@ def _write_shift(data: dict, device, branch=None, existing: Shift | None = None)
             **_timestamps(row, shift.opened_at),
         )
 
+    for row in movements:
+        CashMovement.objects.create(
+            id=row["id"],
+            branch=shift.branch,
+            shift=shift,
+            kind=row["kind"],
+            amount_minor=row["amount_minor"],
+            note=row["note"],
+            taken_at=row["taken_at"],
+            is_void=row["is_void"],
+            created_at=row["taken_at"],
+            updated_at=row["taken_at"],
+        )
+
     # Backfill orders that named this shift before it existed.
     orphans = Order.objects.filter(shift_ref=shift.id, shift__isnull=True)
     if branch is not None:
         orphans = orphans.filter(branch_id=branch.id)
     orphans.update(shift=shift)
     return shift
+
+
+def _write_settlement(
+    data: dict, device, branch=None, existing: CustomerSettlement | None = None
+) -> CustomerSettlement:
+    _assert_customer_in_scope(data["customer_id"], branch)
+    return CustomerSettlement.objects.create(
+        id=data["id"],
+        branch=branch,
+        customer_id=data["customer_id"],
+        amount_minor=data["amount_minor"],
+        method=data["method"],
+        reference=data["reference"],
+        received_by_name=data["received_by_name"],
+        shift_ref=data.get("shift_ref"),
+        taken_at=data["taken_at"],
+        **_timestamps(data, data["taken_at"]),
+    )
 
 
 def _write_price_change(data: dict, device, branch=None, existing: PriceChange | None = None) -> PriceChange:

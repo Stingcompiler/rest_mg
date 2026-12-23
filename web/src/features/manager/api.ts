@@ -10,6 +10,7 @@
  * and displayed; only the field names are snake_case here, matching Django.
  */
 
+import type { CashMovementKind } from '@/domain';
 import type { HoursRow } from '@/lib/hours';
 import { ApiError, authApi, request, type StaffUser } from '@/lib/http';
 import type { Page } from '@/lib/paging';
@@ -122,6 +123,23 @@ export interface ShiftSummary {
   name: string;
   cashier_name: string;
   opened_at: string;
+  closed_at: string | null;
+  opening_float_minor: string;
+  expected_cash_minor: string;
+  counted_cash_minor: string;
+  variance_minor: string;
+  variance_reason: string;
+  /** Cash in and out of the drawer without a sale, oldest first (batch 74). */
+  movements: ShiftMovement[];
+}
+
+export interface ShiftMovement {
+  id: string;
+  kind: CashMovementKind;
+  amount_minor: string;
+  note: string;
+  taken_at: string;
+  is_void: boolean;
 }
 
 export const transfersApi = {
@@ -135,7 +153,8 @@ export const transfersApi = {
   },
   review: (ids: string[], state: TransferState) =>
     request<{ reviewed: number }>('transfers/review', { method: 'POST', body: JSON.stringify({ ids, state }) }),
-  shifts: () => request<ShiftSummary[]>('shifts?limit=30'),
+  shifts: (period: { from?: string; to?: string } = {}) =>
+    request<ShiftSummary[]>(`shifts?${new URLSearchParams({ limit: '200', ...period })}`),
 };
 
 // --- restaurant profile -----------------------------------------------------

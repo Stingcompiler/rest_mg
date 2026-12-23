@@ -23,6 +23,7 @@ from apps.core.query import page, parse_page, parse_window
 from apps.core.scoping import not_found, visible
 from apps.customers.models import CustomerSettlement
 from apps.orders.models import Order, Payment, TransferReview
+from apps.shifts.models import Shift
 
 METHODS = [Payment.Method.BANK, Payment.Method.WALLET]
 WAITING = "waiting"
@@ -75,7 +76,7 @@ def _settlements(user):
         order_number=_text(""),
         customer_name=F("customer__name"),
         taken_by=F("received_by_name"),
-        shift_name=_text(""),
+        shift_name=Coalesce(Subquery(Shift.objects.filter(pk=OuterRef("shift_ref")).values("name")[:1]), _text("")),
         unconfirmed=Value(False, output_field=BooleanField()),
     )
 
@@ -99,7 +100,7 @@ class TransferViewSet(viewsets.ViewSet):
         shift = request.query_params.get("shift") or None
         if shift is not None:
             shift = serializers.UUIDField().run_validation(shift)
-            sources = [sources[0].filter(order__shift_ref=shift), sources[1].none()]
+            sources = [sources[0].filter(order__shift_ref=shift), sources[1].filter(shift_ref=shift)]
         if window_from:
             sources = [rows.filter(taken_at__gte=window_from) for rows in sources]
         if window_to:

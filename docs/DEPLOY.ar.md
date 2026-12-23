@@ -122,7 +122,7 @@ python manage.py expire_pickups --minutes 60
 
 ## ١١. الخادم الحالي والنشر التلقائي
 
-النظام منشور على `https://orderak.stingdev.pro`، على خادم OVH تعمل عليه مواقع أخرى. ما في هذا القسم يخص ذلك الخادم، وما سبقه عن Render ما زال صالحًا إن انتقل النظام إليه.
+النظام منشور على `https://orderak.stingdev.pro`، على خادم OVH ‏`51.161.178.11` تعمل عليه مواقع أخرى. انتقل إليه من `57.129.162.57` في ديسمبر ٢٠٢٦، والقديم لم يعد فيه Orderak. ما في هذا القسم يخص ذلك الخادم، وما سبقه عن Render ما زال صالحًا إن انتقل النظام إليه.
 
 **الترتيب على الخادم:**
 
@@ -135,7 +135,7 @@ python manage.py expire_pickups --minutes 60
 | `/opt/orderak/media` | الصور المرفوعة | `orderak` |
 | `/opt/orderak/bin` | `receive-release` و`deploy-entry` و`backup.sh` | root |
 
-- **التشغيل:** خدمة `orderak-web`، وهي gunicorn على `127.0.0.1:8200`، ويوصلها Caddy بالنطاق من `/etc/caddy/orderak.caddy`.
+- **التشغيل:** خدمة `orderak-web`، وهي gunicorn على `127.0.0.1:8200`، ويوصلها Caddy بالنطاق من `/etc/caddy/sites.d/orderak.caddy`.
 - **النسخ الاحتياطي:** يوميًا الساعة 03:50 إلى `/srv/backups/orderak` عبر `orderak-backup.timer`، ويُحتفظ بالنسخ ١٤ يومًا.
 
 **النشر تلقائي بعد الدمج.** عند كل دمج في `main`:
@@ -152,6 +152,7 @@ python manage.py expire_pickups --minutes 60
 **الأمان:**
 - **مفتاح خاص بالنشر:** يصل GitHub إلى الخادم بمفتاح خاص به، محفوظ في السر `DEPLOY_SSH_KEY` لبيئة `production`. البيئة لا تقبل إلا فرع `main`.
 - **صلاحية واحدة:** المفتاح للمستخدم `orderak-deploy`، والخادم لا يسمح له إلا بطلب واحد: `deploy <commit>`، والإصدار على المدخل القياسي ([`deploy-entry.sh`](../deploy/vps/deploy-entry.sh)). وsudo لا يسمح له إلا بـ `receive-release`.
+- **الفحص بعد النشر:** يسأل سير العمل الخادم الذي نشر إليه بعنوانه، ثم يتأكد أن النطاق يشير إليه (الدفعة ٧١). إن انتقل الموقع مرة أخرى فغيّر العنوان ومفتاح الخادم في `deploy.yml` معًا.
 - **مفتاح الخادم مثبّت:** مفتاح الخادم (host key) مكتوب في سير العمل نفسه، ولا يُجلب وقت النشر.
 
 **الرجوع يدويًا لإصدار سابق** (الإصدارات في `/opt/orderak/releases`):

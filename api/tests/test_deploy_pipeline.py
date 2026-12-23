@@ -45,7 +45,9 @@ class WorkflowTests(SimpleTestCase):
         self.assertNotIn("ubuntu@", self.text)
 
     def test_pins_the_server_host_key(self):
-        self.assertRegex(self.text, r"57\.129\.162\.57 ssh-ed25519 AAAA[0-9A-Za-z+/=]+")
+        # The server since December 2026 (batch 71); the one before no longer has Orderak.
+        self.assertRegex(self.text, r"51\.161\.178\.11 ssh-ed25519 AAAA[0-9A-Za-z+/=]+")
+        self.assertNotIn("57.129.162.57", self.text)
         self.assertIn("StrictHostKeyChecking=yes", self.text)
         self.assertNotIn("ssh-keyscan", self.text)
         self.assertNotIn("StrictHostKeyChecking=no", self.text)
@@ -56,6 +58,13 @@ class WorkflowTests(SimpleTestCase):
 
     def test_checks_the_live_site_afterwards(self):
         self.assertIn("https://orderak.stingdev.pro/healthz", self.text)
+
+    def test_the_live_site_it_checks_is_the_server_it_deployed_to(self):
+        """After the move the name pointed at the new server while releases still
+        went to the old one: the check would have passed against the wrong
+        machine. The check now asks the deployed server itself, by address."""
+        self.assertIn("--resolve orderak.stingdev.pro:443:51.161.178.11", self.text)
+        self.assertRegex(self.text, r"dig \+short orderak\.stingdev\.pro|getent (ahosts|hosts) orderak\.stingdev\.pro")
 
 
 class ServerScriptTests(SimpleTestCase):

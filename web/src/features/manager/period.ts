@@ -83,6 +83,13 @@ export function periodRange(period: PeriodKey, now = new Date()): { from?: strin
   };
 }
 
+/** Whole days the manager picked, both included, either way round (batch 78). */
+export function customRange(first: string, last: string): { from: string; to: string } | null {
+  if (!first || !last) return null;
+  const [start, end] = first <= last ? [first, last] : [last, first];
+  return { from: restaurantMidnight(start).toISOString(), to: restaurantMidnight(addDays(end, 1)).toISOString() };
+}
+
 const DAY_MS = 86_400_000;
 const SPAN_DAYS: Record<Exclude<PeriodKey, 'all'>, number> = { today: 1, week: 7, month: 30 };
 

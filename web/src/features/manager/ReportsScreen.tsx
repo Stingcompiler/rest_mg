@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Sales — the recent orders, read-only. The server never edits an order, so
- * this is a ledger, not a workspace.
+ * Sales — what sold over any days, then the recent orders, read-only. The
+ * server never edits an order, so this is a ledger, not a workspace.
  */
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
@@ -13,6 +13,7 @@ import { formatDate, useI18n } from '@/i18n';
 import { pageWindow } from '@/lib/paging';
 import { ManagerShell } from './ManagerShell';
 import { useOrders } from './hooks';
+import { ItemSales } from './ItemSales';
 
 const TYPE_LABEL = {
   dine_in: 'pos.orderType.dineIn',
@@ -31,6 +32,7 @@ export function ReportsScreen() {
 
   return (
     <ManagerShell title={i18n.t('manager.reports.title')} description={i18n.t('manager.reports.pageDescription')}>
+      <ItemSales />
       {orders.isLoading ? (
         <LoadingList rows={6} rowClassName="h-control-xl" />
       ) : orders.isError ? (

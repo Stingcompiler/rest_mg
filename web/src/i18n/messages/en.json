@@ -87,7 +87,7 @@
   "manager.nav.profile": "Public page",
   "manager.nav.devices": "Devices",
   "manager.dashboard.pageDescription": "What came in and what is still waiting, against the same time in the period before.",
-  "manager.reports.pageDescription": "The orders and their details, newest first.",
+  "manager.reports.pageDescription": "What sold in any period, then the orders, newest first.",
   "customers.pageDescription": "Who owes the restaurant, and each customer's statement.",
   "manager.staff.pageDescription": "Accounts for the till, the kitchen and management, and what each may do.",
   "manager.audit.pageDescription": "Who changed what, and when.",
@@ -1016,5 +1016,16 @@
   "customers.limitOf": "Limit {amount}",
   "customers.overLimit": "Over the limit of {amount}",
   "error.limit_managers_only": "Only a manager sets a credit limit",
-  "manager.audit.field.credit_limit_minor": "credit limit"
+  "manager.audit.field.credit_limit_minor": "credit limit",
+  "manager.period.custom": "Days I pick",
+  "manager.items.title": "Best sellers",
+  "manager.items.sort": "Order",
+  "manager.items.byQty": "By number",
+  "manager.items.byTotal": "By money",
+  "manager.items.pickDays": "Pick two days to see what sold between them.",
+  "manager.items.empty": "Nothing sold in this period.",
+  "manager.items.left": "{amount} left after cost",
+  "manager.items.showAll": "Show all ({count})",
+  "manager.items.showTop": "Show the top only",
+  "manager.items.note": "From closed bills, before bill discounts. Costs as estimated today."
 }

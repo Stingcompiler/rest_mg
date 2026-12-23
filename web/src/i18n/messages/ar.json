@@ -87,7 +87,7 @@
   "manager.nav.profile": "الصفحة العامة",
   "manager.nav.devices": "الأجهزة",
   "manager.dashboard.pageDescription": "ما دخل وما ينتظر، مقارنةً بالوقت نفسه من الفترة السابقة.",
-  "manager.reports.pageDescription": "الطلبات وتفاصيلها، الأحدث أولًا.",
+  "manager.reports.pageDescription": "ما بيع في أي فترة، ثم الطلبات، الأحدث أولًا.",
   "customers.pageDescription": "من عليه دين للمطعم، وكشف حساب كل عميل.",
   "manager.staff.pageDescription": "حسابات الكاشير والمطبخ والإدارة، وما يحق لكل منها.",
   "manager.audit.pageDescription": "من غيّر ماذا، ومتى.",
@@ -1016,5 +1016,16 @@
   "customers.limitOf": "الحد {amount}",
   "customers.overLimit": "فوق الحد {amount}",
   "error.limit_managers_only": "المدير وحده يحدد حد الدين",
-  "manager.audit.field.credit_limit_minor": "حد الدين"
+  "manager.audit.field.credit_limit_minor": "حد الدين",
+  "manager.period.custom": "أيام أختارها",
+  "manager.items.title": "الأكثر مبيعًا",
+  "manager.items.sort": "الترتيب",
+  "manager.items.byQty": "بالعدد",
+  "manager.items.byTotal": "بالمبلغ",
+  "manager.items.pickDays": "اختر اليومين لعرض المبيعات بينهما.",
+  "manager.items.empty": "لا مبيعات في هذه الفترة.",
+  "manager.items.left": "يبقى {amount} بعد التكلفة",
+  "manager.items.showAll": "اعرض الكل ({count})",
+  "manager.items.showTop": "اعرض الأعلى فقط",
+  "manager.items.note": "من الفواتير المغلقة، قبل خصم الفاتورة. التكلفة بتقدير اليوم."
 }

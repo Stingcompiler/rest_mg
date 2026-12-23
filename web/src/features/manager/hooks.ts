@@ -34,6 +34,15 @@ export function useRevenue(params?: { from?: string; to?: string }, options: { e
   return useQuery({ queryKey: ['revenue', params], queryFn: () => reportsApi.revenue(params), enabled: options.enabled });
 }
 
+export function useItemSales(params: { from?: string; to?: string } | null) {
+  return useQuery({
+    queryKey: ['item-sales', params],
+    queryFn: () => reportsApi.items(params ?? {}),
+    enabled: params !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useOrders(query: PageQuery = {}) {
   return useQuery({
     queryKey: ['orders', query],

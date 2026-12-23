@@ -31,6 +31,7 @@ from apps.orders.transfers import TransferViewSet
 from apps.orders.views import OrderViewSet
 from apps.profiles.views import RestaurantProfileViewSet
 from apps.profiles.views import PublicLandingView
+from apps.shifts.items import ItemSalesViewSet
 from apps.shifts.views import ReportViewSet, ShiftViewSet
 from apps.sync.views import SyncViewSet
 
@@ -49,6 +50,7 @@ router.register("transfers", TransferViewSet, basename="transfer")
 router.register("kitchen/tickets", KitchenViewSet, basename="kitchen-ticket")
 router.register("shifts", ShiftViewSet, basename="shift")
 router.register("reports/revenue", ReportViewSet, basename="report-revenue")
+router.register("reports/items", ItemSalesViewSet, basename="report-items")
 router.register("profile", RestaurantProfileViewSet, basename="profile")
 
 

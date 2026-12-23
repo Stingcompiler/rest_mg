@@ -73,10 +73,24 @@ export interface OrderSummary {
   cashier_name: string;
 }
 
+/** What one dish sold in a period, before any discount on the bill (batch 78). */
+export interface ItemSales {
+  id: string | null;
+  name_ar: string;
+  qty: number;
+  total_minor: string;
+  /** After its cost as estimated today; null where no cost is given. */
+  left_minor: string | null;
+}
+
 export const reportsApi = {
   revenue: (params?: { from?: string; to?: string }) => {
     const search = new URLSearchParams(params as Record<string, string>).toString();
     return request<RevenueReport>(`reports/revenue${search ? `?${search}` : ''}`);
+  },
+  items: (params: { from?: string; to?: string } = {}) => {
+    const search = new URLSearchParams(params as Record<string, string>).toString();
+    return request<{ items: ItemSales[] }>(`reports/items${search ? `?${search}` : ''}`);
   },
   orders: (query: PageQuery = {}) =>
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),

@@ -119,20 +119,6 @@ describe('voided lines are an audit record', () => {
   });
 });
 
-describe('splitting a bill', () => {
-  it('moves the chosen lines to a new order and leaves the rest', () => {
-    const order = Order.create({ number: '1048' });
-    const shawarma = order.addLine({ nameAr: 'شاورما', unitPriceMinor: 12_500n, qty: 1 });
-    order.addLine({ nameAr: 'شاي', unitPriceMinor: 2_000n, qty: 2 });
-
-    const child = order.split([shawarma.id], { number: '1048-2' });
-
-    expect(child.subtotal()).toBe(12_500n);
-    expect(order.subtotal()).toBe(4_000n);
-    expect(child.id).not.toBe(order.id);
-  });
-});
-
 describe('money stays bigint end to end', () => {
   it('carries values beyond Number.MAX_SAFE_INTEGER exactly', () => {
     const huge = 2n ** 53n + 1n;

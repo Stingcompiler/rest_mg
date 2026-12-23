@@ -156,6 +156,9 @@ export function buildKitchenTicket(order: Order, ctx: PrintContext, sent?: Kitch
       : []),
     { kind: 'text', text: `${ctx.labels.order} ${snapshot.number}`, align: 'center' },
     { kind: 'text', text: orderTypeLabel(order, ctx), align: 'center' },
+    ...(order.tableName
+      ? [{ kind: 'text', text: `${ctx.labels.table} ${order.tableName}`, align: 'center', bold: true, size: 2 } as PrintBlock]
+      : []),
     { kind: 'text', text: ctx.formatTime(ctx.now ?? new Date()), align: 'center' },
     { kind: 'divider' },
   ];
@@ -200,6 +203,7 @@ export function buildReceipt(order: Order, ctx: PrintContext): PrintDocument {
     // time cannot be filed against a day or argued about a week later.
     { kind: 'row', primary: ctx.labels.order, secondary: snapshot.number },
     { kind: 'row', primary: orderTypeLabel(order, ctx), secondary: printedAt(ctx) },
+    ...(order.tableName ? [{ kind: 'row', primary: ctx.labels.table, secondary: order.tableName } as PrintBlock] : []),
     { kind: 'divider' },
   ];
 

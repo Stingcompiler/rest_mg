@@ -90,6 +90,8 @@ class Order(BaseModel):
 
     # Present and nullable from day one so future modules never force a rewrite.
     table_id = models.UUIDField(null=True, blank=True)
+    # The table by name, as it was called that day (batch 82).
+    table_name = models.CharField(max_length=20, blank=True)
     customer_id = models.UUIDField(null=True, blank=True)
 
     # Provenance and delivery. All additive and blank by default, so a POS order

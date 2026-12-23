@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { WEEK_ORDER, dayName, type HoursRow } from '@/lib/hours';
 import { IMAGE_ACCEPT, checkImageFile, imageProblemKey, isRefusedImage } from '@/lib/images';
+import { TablesField } from './TablesField';
 import { DeliverySettings, areasProblem, toSavedAreas } from './DeliverySettings';
 import { ManagerShell } from './ManagerShell';
 import { useBranding, useProfile, useUpdateProfile } from './hooks';
@@ -79,6 +80,7 @@ function ProfileForm({ profile }: { profile: RestaurantProfile }) {
         whatsapp: form.whatsapp,
         hours: toSavedHours(form.hours),
         delivery_areas: toSavedAreas(form.delivery_areas),
+        tables: form.tables,
         transfer_details: form.transfer_details.trim(),
         landing_page_enabled: form.landing_page_enabled,
         // Always sent: the server treats a missing flag as off.
@@ -132,6 +134,8 @@ function ProfileForm({ profile }: { profile: RestaurantProfile }) {
       </div>
 
       <HoursEditor rows={form.hours} onChange={(rows) => field('hours', rows)} error={hoursError} />
+
+      <TablesField tables={form.tables} onChange={(tables) => field('tables', tables)} />
 
       <DeliverySettings
         areas={form.delivery_areas}

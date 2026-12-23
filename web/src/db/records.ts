@@ -67,6 +67,8 @@ export interface OrderRecord {
   type: OrderType;
   status: OrderStatus;
   tableId: string | null;
+  /** Absent before batch 82. */
+  tableName?: string;
   customerId: string | null;
   subtotalMinor: MoneyString;
   discountMinor: MoneyString;

@@ -9,7 +9,7 @@ const text = (table: string) => {
   const order = Order.create({ number: '7' });
   order.addLine(OrderLine.create({ itemId: null, nameAr: 'كباب', nameEn: '', unitPriceMinor: 1n, qty: 1 }).toSnapshot());
   if (table) order.setTable(table);
-  const ctx = buildPrintContext('ar', 'latin');
+  const ctx = buildPrintContext('ar', 'western');
   return [buildKitchenTicket(order, ctx), buildReceipt(order, ctx)].map((doc) => JSON.stringify(doc.blocks));
 };
 

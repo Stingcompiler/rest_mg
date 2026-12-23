@@ -35,6 +35,7 @@ _WRITABLE = [
     "photos",
     "delivery_links",
     "delivery_areas",
+    "tables",
     "transfer_details",
     "landing_page_enabled",
     "online_ordering_enabled",
@@ -77,11 +78,12 @@ class RestaurantProfileViewSet(viewsets.ViewSet):
             created_at=now,
             updated_at=data.get("updated_at") or now,
             **{field: data.get(field, False if field in _FLAGS else "")
-               for field in _WRITABLE if field not in {"hours", "photos", "delivery_links", "delivery_areas"}},
+               for field in _WRITABLE if field not in {"hours", "photos", "delivery_links", "delivery_areas", "tables"}},
             hours=data.get("hours", []),
             photos=data.get("photos", []),
             delivery_links=data.get("delivery_links", []),
             delivery_areas=data.get("delivery_areas", []),
+            tables=data.get("tables", []),
         )
         return Response(RestaurantProfileSerializer(profile).data, status=status.HTTP_201_CREATED)
 

@@ -12,6 +12,8 @@ export interface RestaurantIdentity {
   addressAr: string;
   /** Where the restaurant delivers and for how much (batch 76). */
   deliveryAreas?: DeliveryArea[];
+  /** The tables an order eaten in can be for (batch 82). */
+  tables?: string[];
 }
 
 export interface DeliveryArea {
@@ -29,6 +31,11 @@ function areasOf(value: unknown): DeliveryArea[] | undefined {
   return areas.length > 0 ? areas : undefined;
 }
 
+function tablesOf(value: unknown): string[] | undefined {
+  const tables = Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string' && name !== '') : [];
+  return tables.length > 0 ? tables : undefined;
+}
+
 export function identityFromProfile(profile: unknown): RestaurantIdentity | null {
   if (!profile || typeof profile !== 'object') return null;
   const row = profile as Record<string, unknown>;
@@ -40,5 +47,6 @@ export function identityFromProfile(profile: unknown): RestaurantIdentity | null
     phone: text('phone'),
     addressAr: text('address_ar'),
     deliveryAreas: areasOf(row.delivery_areas),
+    tables: tablesOf(row.tables),
   };
 }

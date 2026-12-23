@@ -43,6 +43,8 @@ class RestaurantProfile(BaseModel):
     # [{"name_ar": "أركويت", "fee_minor": "3000"}]: where the restaurant delivers, and
     # for how much (batch 76). Empty: anywhere, and the fee is agreed by phone.
     delivery_areas = models.JSONField(default=list, blank=True)
+    # ["1", "2", "العائلات"]: what the till offers for an order eaten in (batch 82).
+    tables = models.JSONField(default=list, blank=True)
     # The account a customer sends a transfer to. Shown on the page, so the page
     # offers paying by transfer only when it is set.
     transfer_details = models.CharField(max_length=240, blank=True)

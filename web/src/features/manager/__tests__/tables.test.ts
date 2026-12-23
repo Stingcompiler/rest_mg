@@ -1,7 +1,7 @@
 /** Tables typed in one line: numbers as a range, the rest by name (batch 82). */
 import { describe, expect, it } from 'vitest';
 
-import { identityFromProfile } from '@/sync';
+import { identityFromProfile } from '@/sync/identity';
 import { parseTables, showTables } from '../tables';
 
 describe('the tables field', () => {

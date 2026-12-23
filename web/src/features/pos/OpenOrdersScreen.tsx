@@ -143,7 +143,7 @@ export function OpenOrdersScreen() {
                   <OrderCard
                     key={order.id}
                     id={`${i18n.t('print.order')} ${snapshot.number}`}
-                    typeLabel={i18n.t(typeLabelKey[order.type])}
+                    typeLabel={order.tableName ? i18n.t('pos.table.named', { name: order.tableName }) : i18n.t(typeLabelKey[order.type])}
                     total={i18n.money(order.total())}
                     items={items}
                     age={i18n.plural('pos.orders.age', age.minutes)}

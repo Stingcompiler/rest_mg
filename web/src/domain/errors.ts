@@ -36,6 +36,7 @@ export type DomainErrorCode =
   | 'invalid_delivery_fee'
   | 'option_required'
   | 'option_unavailable'
+  | 'table_dine_in_only'
   | 'order_not_closed'
   | 'refund_exceeds'
   | 'refund_reason_required';

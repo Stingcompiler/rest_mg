@@ -64,3 +64,18 @@ describe('orders the kitchen has ready', () => {
     expect(result.kitchenReady).toEqual([{ id: 'o-2', number: 'K7-1002' }]);
   });
 });
+
+describe('tables with an open bill', () => {
+  it('come back from a sync run, and a malformed row is dropped', async () => {
+    const row = { id: 'o-9', table: '5', number: 'K7-1009', cashier: 'سمية' };
+    const server = new FakeServer();
+    server.busyTables = [row, { id: 3 }, null];
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toEqual([row]);
+  });
+  it('are none from an older server, and unknown when the server was not reached', async () => {
+    const server = new FakeServer();
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toEqual([]);
+    server.pull = () => Promise.reject(new Error('offline'));
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toBeUndefined();
+  });
+});

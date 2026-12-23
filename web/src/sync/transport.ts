@@ -62,6 +62,8 @@ export interface PullResponse {
   pending_deliveries?: unknown[];
   /** Till orders the kitchen has marked ready. Optional for an older server. */
   kitchen_ready?: unknown[];
+  /** Tables with an open bill, on any till. Optional for an older server. */
+  busy_tables?: unknown[];
   profile: unknown;
   /** When a refund needs the manager's code. Absent from an older server. */
   refund_rule?: unknown;

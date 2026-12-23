@@ -6,6 +6,8 @@ available, finished work travels up and menu changes travel down.
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 import logging
 
 from django.utils import timezone
@@ -33,6 +35,8 @@ from apps.sync.services import ACCEPTED, REJECTED, RecordResult, apply_record
 # screen. Logging it here means the server's logs show it too, so a till that
 # keeps sending something the server will not take is noticed from outside.
 logger = logging.getLogger("sudanpos.sync")
+
+BUSY_TABLE_HOURS = timedelta(hours=16)
 
 
 class SyncViewSet(viewsets.ViewSet):
@@ -168,6 +172,18 @@ class SyncViewSet(viewsets.ViewSet):
             kitchen_ready = kitchen_ready.filter(branch_id=branch_id)
         kitchen_ready = kitchen_ready[:50]
 
+        # Tables with a bill still open, so a second till does not seat over it
+        # (batch 86). A bill reaches the server when it is sent to the kitchen.
+        # One left open on a tablet that died stops counting after a long shift.
+        busy_tables = Order.objects.filter(
+            channel=Order.Channel.POS,
+            status__in=[Order.Status.OPEN, Order.Status.PARKED, Order.Status.SENT],
+            opened_at__gte=cursor - BUSY_TABLE_HOURS,
+        ).exclude(table_name="").order_by("opened_at")
+        if branch_id:
+            busy_tables = busy_tables.filter(branch_id=branch_id)
+        busy_tables = busy_tables[:200]
+
         payload = {
             "cursor": cursor,
             "full_snapshot": since is None,
@@ -220,6 +236,11 @@ class SyncViewSet(viewsets.ViewSet):
             # Current state, like pending_deliveries: what is waiting at the pass.
             "kitchen_ready": [
                 {"id": str(order.id), "number": order.number} for order in kitchen_ready
+            ],
+            # Current state too. The asking till knows which of these are its own.
+            "busy_tables": [
+                {"id": str(order.id), "table": order.table_name, "number": order.number, "cashier": order.cashier_name}
+                for order in busy_tables
             ],
         }
         device, _ = self._principal(request)

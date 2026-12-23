@@ -36,6 +36,23 @@ export interface PullOutcome {
   pendingDeliveries: string[];
   /** Till orders the kitchen has marked ready, with their numbers. */
   kitchenReady: { id: string; number: string }[];
+  /** Tables with an open bill, this till's among them. A signal like the rest, never stored. */
+  busyTables: BusyTable[];
+}
+
+export interface BusyTable {
+  id: string;
+  table: string;
+  number: string;
+  cashier: string;
+}
+
+function tablesOf(rows: unknown): BusyTable[] {
+  return ((Array.isArray(rows) ? rows : []) as Partial<Record<keyof BusyTable, unknown>>[]).flatMap((row) =>
+    typeof row?.id === 'string' && typeof row.table === 'string' && typeof row.number === 'string'
+      ? [{ id: row.id, table: row.table, number: row.number, cashier: typeof row.cashier === 'string' ? row.cashier : '' }]
+      : [],
+  );
 }
 
 export async function pullMenu(
@@ -102,5 +119,6 @@ export async function pullMenu(
     fullSnapshot: response.full_snapshot,
     pendingDeliveries,
     kitchenReady,
+    busyTables: tablesOf(response.busy_tables),
   };
 }

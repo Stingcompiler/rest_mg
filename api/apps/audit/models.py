@@ -53,6 +53,8 @@ class AuditLog(models.Model):
         CUSTOMER_RETIRED = "customer.retired", "Customer retired"
         CUSTOMER_SETTLED = "customer.settled", "Customer settled a debt"
 
+        TRANSFER_REVIEWED = "transfer.reviewed", "Transfer checked against the account"
+
         PROFILE_BRANDING = "profile.branding", "Landing page branding changed"
 
     # A monotonic integer pk, unlike the UUIDs used for device-owned records.

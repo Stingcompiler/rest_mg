@@ -14,6 +14,7 @@ from __future__ import annotations
 from django.db import models
 
 from apps.core.models import BaseModel
+from apps.orders.references import reference_key
 
 
 class Order(BaseModel):
@@ -207,6 +208,10 @@ class Payment(BaseModel):
     tendered_minor = models.BigIntegerField(null=True, blank=True)
     change_minor = models.BigIntegerField(default=0)
     reference = models.CharField(max_length=80, blank=True)
+    # The same reference typed another way has the same key (batch 73).
+    reference_key = models.CharField(max_length=80, blank=True, db_index=True, editable=False)
+    # The cashier took the customer's word: the money was not in the account yet.
+    unconfirmed = models.BooleanField(default=False)
     customer_id = models.UUIDField(null=True, blank=True)
     taken_at = models.DateTimeField()
 
@@ -216,6 +221,10 @@ class Payment(BaseModel):
     def __str__(self) -> str:
         return f"{self.method} {self.amount_minor}"
 
+    def save(self, *args, **kwargs):
+        self.reference_key = reference_key(self.reference)
+        return super().save(*args, **kwargs)
+
     @property
     def counts_toward_expected_cash(self) -> bool:
         return self.method == self.Method.CASH
@@ -223,3 +232,23 @@ class Payment(BaseModel):
     @property
     def requires_reference(self) -> bool:
         return self.method in {self.Method.BANK, self.Method.WALLET}
+
+
+class TransferReview(BaseModel):
+    """What a manager found when checking a transfer against the account.
+
+    Its id is the transfer's own (a payment's or a repayment's), so a transfer
+    has one review. Not a column on Payment: a live bill's payments are rewritten
+    each time the till pushes it, and the review would go with them.
+    """
+
+    class Verdict(models.TextChoices):
+        RECEIVED = "received", "Received"
+        MISSING = "missing", "Not received"
+
+    verdict = models.CharField(max_length=16, choices=Verdict.choices, db_index=True)
+    reviewed_at = models.DateTimeField()
+    reviewed_by_name = models.CharField(max_length=120, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.pk}: {self.verdict}"

@@ -106,6 +106,7 @@ function paymentToRecord(payment: PaymentSnapshot): PaymentRecord {
     changeMinor: fromMinor(payment.changeMinor),
     reference: payment.reference,
     customerId: payment.customerId,
+    unconfirmed: payment.unconfirmed ?? false,
     takenAt: payment.takenAt,
   };
 }
@@ -119,6 +120,7 @@ function paymentRecordToSnapshot(record: PaymentRecord): PaymentSnapshot {
     changeMinor: toMinor(record.changeMinor),
     reference: record.reference,
     customerId: record.customerId,
+    unconfirmed: record.unconfirmed ?? false,
     takenAt: record.takenAt,
   };
 }

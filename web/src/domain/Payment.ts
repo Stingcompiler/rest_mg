@@ -24,6 +24,8 @@ export interface PaymentSnapshot {
   changeMinor: Money;
   reference: string;
   customerId: string | null;
+  /** Taken on the customer's word: the money was not seen in the account (batch 73). */
+  unconfirmed?: boolean;
   takenAt: string;
 }
 
@@ -34,6 +36,7 @@ export interface NewPaymentInput {
   tenderedMinor?: Money | null;
   reference?: string;
   customerId?: string | null;
+  unconfirmed?: boolean;
   takenAt?: string;
 }
 
@@ -55,6 +58,7 @@ export class Payment {
       changeMinor: change,
       reference: input.reference ?? '',
       customerId: input.customerId ?? null,
+      unconfirmed: input.unconfirmed ?? false,
       takenAt: input.takenAt ?? new Date().toISOString(),
     });
     payment.assertValid();

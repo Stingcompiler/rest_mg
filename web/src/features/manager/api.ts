@@ -79,6 +79,65 @@ export const reportsApi = {
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),
 };
 
+// --- transfers ----------------------------------------------------------------
+
+export type TransferState = 'waiting' | 'received' | 'missing';
+export type TransferFilter = TransferState | 'duplicate';
+
+/** A bank or wallet transfer, on a bill or repaying a customer's account. */
+export interface Transfer {
+  id: string;
+  kind: 'payment' | 'settlement';
+  method: 'bank' | 'wallet';
+  amount_minor: string;
+  reference: string;
+  taken_at: string;
+  /** The cashier had not seen the money arrive. */
+  unconfirmed: boolean;
+  order_number: string;
+  customer_name: string;
+  taken_by: string;
+  shift_name: string;
+  /** The same reference is on another transfer, whenever that was. */
+  duplicate: boolean;
+  state: TransferState;
+  reviewed_by: string;
+  reviewed_at: string | null;
+}
+
+export interface TransferQuery extends PageQuery {
+  state?: TransferFilter;
+  shift?: string;
+  from?: string;
+  to?: string;
+}
+
+/** Counts and totals of the whole period, whichever state is being listed. */
+export type TransferPage = Page<Transfer> & {
+  summary: Record<`${TransferFilter}_count`, number> & Record<`${TransferFilter}_minor`, string>;
+};
+
+export interface ShiftSummary {
+  id: string;
+  name: string;
+  cashier_name: string;
+  opened_at: string;
+}
+
+export const transfersApi = {
+  list: (query: TransferQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.state) params.set('state', query.state);
+    if (query.shift) params.set('shift', query.shift);
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    return request<TransferPage>(`transfers${withPaging(params, query)}`);
+  },
+  review: (ids: string[], state: TransferState) =>
+    request<{ reviewed: number }>('transfers/review', { method: 'POST', body: JSON.stringify({ ids, state }) }),
+  shifts: () => request<ShiftSummary[]>('shifts?limit=30'),
+};
+
 // --- restaurant profile -----------------------------------------------------
 
 export interface RestaurantProfile {
@@ -205,7 +264,8 @@ export type AuditAction =
   | 'category.updated'
   | 'category.deactivated'
   | 'price.bulk'
-  | 'delivery.status';
+  | 'delivery.status'
+  | 'transfer.reviewed';
 
 /** Who appears in the log — including people who have since left. */
 export interface AuditActor {

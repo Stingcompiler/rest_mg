@@ -17,6 +17,7 @@ import { AlertCircle, ArrowRight, Banknote, CheckCircle2, Landmark, Printer, Sma
 
 import {
   AmountRow,
+  Badge,
   TextField,
   Button,
   CalloutPanel,
@@ -27,12 +28,13 @@ import {
   ProgressBar,
   QuickCashButton,
   StatusChip,
+  Toggle,
 } from '@/components';
 import { useModalDialog } from '@/lib/useModalDialog';
 import { AppHeader } from '@/components/layout/layout';
 import { Divider } from '@/components/primitives/indicators';
-import { customerRepository, type CustomerRecord } from '@/db';
-import { formatTime, useI18n } from '@/i18n';
+import { customerRepository, orderRepository, type CustomerRecord, type ReferenceUse } from '@/db';
+import { formatDate, formatTime, useI18n } from '@/i18n';
 import { buildPrintContext, printReceiptToPaper } from '@/print';
 import { DomainError, WALK_IN_CUSTOMER_ID, type PaymentMethod } from '@/domain';
 import { setFlash } from '@/lib/flash';
@@ -189,7 +191,7 @@ export function PaymentScreen() {
     payWith(method);
   };
 
-  const payWith = (method: PaymentMethod, customerId: string = WALK_IN_CUSTOMER_ID, reference = '') => {
+  const payWith = (method: PaymentMethod, customerId: string = WALK_IN_CUSTOMER_ID, reference = '', unconfirmed = false) => {
     if (due <= 0n) {
       // Nothing left to take. Saying "invalid amount" here was technically true
       // and completely unhelpful — the bill is simply already paid.
@@ -209,7 +211,7 @@ export function PaymentScreen() {
         // Handled by the picker; see `payCredit`.
         pos.addPayment({ method, amountMinor: amount, customerId });
       } else {
-        pos.addPayment({ method, amountMinor: amount, reference: cleanReference(reference) });
+        pos.addPayment({ method, amountMinor: amount, reference: cleanReference(reference), unconfirmed });
       }
       setEntered('');
       // Read the balance *after* the payment landed, so the message tells the
@@ -398,6 +400,7 @@ export function PaymentScreen() {
                     amount={i18n.money(payment.amountMinor)}
                     tone={payment.method === 'credit' ? 'credit' : 'neutral'}
                   />
+                  {payment.unconfirmed ? <Badge label={i18n.t('pos.payment.unconfirmed')} tone="warning" /> : null}
                 </div>
                 {/* The wrong method or amount comes off here. The only way out
                     used to be cancelling the whole bill. */}
@@ -452,10 +455,10 @@ export function PaymentScreen() {
         <ReferenceDialog
           method={referenceFor}
           amount={i18n.money(chargeAmount)}
-          onConfirm={(reference) => {
+          onConfirm={(reference, unconfirmed) => {
             const method = referenceFor;
             setReferenceFor(null);
-            payWith(method, WALK_IN_CUSTOMER_ID, reference);
+            payWith(method, WALK_IN_CUSTOMER_ID, reference, unconfirmed);
           }}
           onCancel={() => setReferenceFor(null)}
         />
@@ -564,7 +567,9 @@ function CustomerPicker({
 /**
  * The reference of a transfer or wallet payment, typed from the customer's
  * confirmation. Recording is manual — the dialog says so — and something too
- * short to identify a transaction is not accepted.
+ * short to identify a transaction is not accepted. A reference this till has
+ * already taken is shown with its bill, and taking it again is a second, separate
+ * tap (batch 73): one confirmation shown twice is the commonest trick.
  */
 function ReferenceDialog({
   method,
@@ -574,12 +579,32 @@ function ReferenceDialog({
 }: {
   method: 'bank' | 'wallet';
   amount: string;
-  onConfirm(reference: string): void;
+  onConfirm(reference: string, unconfirmed: boolean): void;
   onCancel(): void;
 }) {
   const i18n = useI18n();
   const [reference, setReference] = useState('');
   const usable = isUsableReference(reference);
+  const [arrived, setArrived] = useState(true);
+  // The earlier use the cashier has been shown, and for which reference.
+  const [seen, setSeen] = useState<{ reference: string; use: ReferenceUse } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const repeated = seen !== null && seen.reference === cleanReference(reference) ? seen.use : null;
+
+  const submit = async () => {
+    if (!usable || checking) return;
+    if (!repeated) {
+      setChecking(true);
+      // A device that cannot read its own history still takes the payment.
+      const use = await orderRepository.findReference(reference).catch(() => null);
+      setChecking(false);
+      if (use) {
+        setSeen({ reference: cleanReference(reference), use });
+        return;
+      }
+    }
+    onConfirm(reference, !arrived);
+  };
   // Focus in, Tab kept inside, Escape out (batch 15).
   const panel = useRef<HTMLFormElement>(null);
   useModalDialog(panel, onCancel);
@@ -594,7 +619,7 @@ function ReferenceDialog({
         aria-label={i18n.t('pos.payment.referenceTitle')}
         onSubmit={(event) => {
           event.preventDefault();
-          if (usable) onConfirm(reference);
+          void submit();
         }}
         className="relative flex w-full max-w-md flex-col gap-12 rounded-t-xl border border-line bg-surface p-16 sm:rounded-xl"
       >
@@ -614,9 +639,26 @@ function ReferenceDialog({
           aria-label={i18n.t('pos.payment.referenceTitle')}
         />
         <span className="text-ar-sm text-text-muted">{i18n.t('pos.payment.referenceHint')}</span>
+        <div className="flex items-center justify-between gap-12">
+          <span className="text-ar-base">{i18n.t('pos.payment.arrived')}</span>
+          <Toggle checked={arrived} onChange={setArrived} label={i18n.t('pos.payment.arrived')} />
+        </div>
+        {arrived ? null : <span className="text-ar-sm text-warning">{i18n.t('pos.payment.notArrivedNote')}</span>}
+        {repeated ? (
+          <div role="alert" className="flex items-start gap-8 rounded-lg border border-danger bg-danger-tint px-14 py-10 text-ar-base text-danger">
+            <AlertCircle size={18} className="mt-2 flex-none" />
+            <span>
+              {i18n.t('pos.payment.referenceRepeated', {
+                number: repeated.orderNumber,
+                amount: i18n.money(BigInt(repeated.amountMinor)),
+                time: `${formatDate(new Date(repeated.takenAt))} ${formatTime(new Date(repeated.takenAt))}`,
+              })}
+            </span>
+          </div>
+        ) : null}
         <div className="grid grid-cols-[1.4fr_1fr] gap-10">
-          <Button type="submit" variant="primary" disabled={!usable}>
-            {i18n.t('pos.payment.referenceConfirm')}
+          <Button type="submit" variant={repeated ? 'danger' : 'primary'} disabled={!usable || checking}>
+            {i18n.t(repeated ? 'pos.payment.referenceAnyway' : 'pos.payment.referenceConfirm')}
           </Button>
           <Button type="button" variant="secondary" onClick={onCancel}>
             {i18n.t('pos.payment.cancel')}

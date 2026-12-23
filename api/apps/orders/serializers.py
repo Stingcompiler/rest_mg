@@ -37,6 +37,7 @@ class PaymentSerializer(serializers.Serializer):
     tendered_minor = MoneyField(required=False, allow_null=True)
     change_minor = MoneyField(required=False, default=0)
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    unconfirmed = serializers.BooleanField(required=False, default=False)
     customer_id = serializers.UUIDField(required=False, allow_null=True)
     taken_at = serializers.DateTimeField()
     created_at = serializers.DateTimeField(required=False)

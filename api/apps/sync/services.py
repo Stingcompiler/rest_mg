@@ -286,6 +286,7 @@ def _write_payments(order: Order, payments: list[dict]) -> None:
             tendered_minor=payment.get("tendered_minor"),
             change_minor=payment.get("change_minor", 0),
             reference=payment.get("reference", ""),
+            unconfirmed=payment.get("unconfirmed", False),
             customer_id=payment.get("customer_id"),
             taken_at=payment["taken_at"],
             **_timestamps(payment, payment["taken_at"]),

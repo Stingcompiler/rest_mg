@@ -26,6 +26,7 @@ from apps.catalog.views import CategoryViewSet, MenuItemViewSet
 from apps.customers.views import CustomerViewSet
 from apps.orders.kitchen import KitchenViewSet
 from apps.orders.public import PublicOrderStatusView, PublicOrderView
+from apps.orders.transfers import TransferViewSet
 from apps.orders.views import OrderViewSet
 from apps.profiles.views import RestaurantProfileViewSet
 from apps.profiles.views import PublicLandingView
@@ -42,6 +43,7 @@ router.register("sync", SyncViewSet, basename="sync")
 router.register("catalog/categories", CategoryViewSet, basename="category")
 router.register("catalog/items", MenuItemViewSet, basename="menu-item")
 router.register("orders", OrderViewSet, basename="order")
+router.register("transfers", TransferViewSet, basename="transfer")
 router.register("kitchen/tickets", KitchenViewSet, basename="kitchen-ticket")
 router.register("shifts", ShiftViewSet, basename="shift")
 router.register("reports/revenue", ReportViewSet, basename="report-revenue")

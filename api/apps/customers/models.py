@@ -17,6 +17,7 @@ from __future__ import annotations
 from django.db import models
 
 from apps.core.models import BaseModel
+from apps.orders.references import reference_key
 
 
 class Customer(BaseModel):
@@ -57,6 +58,7 @@ class CustomerSettlement(BaseModel):
     amount_minor = models.BigIntegerField()
     method = models.CharField(max_length=16, choices=Method.choices, default=Method.CASH)
     reference = models.CharField(max_length=80, blank=True)
+    reference_key = models.CharField(max_length=80, blank=True, db_index=True, editable=False)
     note = models.CharField(max_length=240, blank=True)
     taken_at = models.DateTimeField()
     # Who took the money, as a name snapshot — the same approach the orders use,
@@ -68,3 +70,7 @@ class CustomerSettlement(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.customer.name}: {self.amount_minor}"
+
+    def save(self, *args, **kwargs):
+        self.reference_key = reference_key(self.reference)
+        return super().save(*args, **kwargs)

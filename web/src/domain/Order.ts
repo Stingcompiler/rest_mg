@@ -441,33 +441,41 @@ export class Order {
     this.state.closedAt = at;
   }
 
-  /**
-   * Split lines off into a new order — the "تقسيم" action. The named lines move
-   * to a fresh open order; payments stay with the original.
-   */
-  split(lineIds: string[], input: { id?: string; number: string }): Order {
-    this.assertMutable();
-    assert(lineIds.length > 0, 'nothing_to_split', 'Choose at least one line to split off.');
-    const moving = lineIds.map((lineId) => this.findLine(lineId));
-
-    const child = Order.create({
-      id: input.id,
-      number: input.number,
-      type: this.state.type,
-      tableId: this.state.tableId,
-      cashierId: this.state.cashierId,
-      cashierName: this.state.cashierName,
-      shiftRef: this.state.shiftRef,
-    });
-    for (const line of moving) child.adopt(line);
-
-    const movedIds = new Set(lineIds);
-    this.lines = this.lines.filter((line) => !movedIds.has(line.id));
-    return child;
+  /** The change still to hand over: not what earlier people were given as they paid. */
+  changeToHand(): Money {
+    return sumMoney(this.payments.filter((payment) => !payment.changeGiven).map((payment) => payment.changeMinor));
   }
 
-  private adopt(line: OrderLine): void {
-    this.lines.push(line);
+  // --- several people paying one bill (batch 83) -------------------------------
+
+  /** How many of a line have been paid for by name. */
+  paidQty(lineId: string): number {
+    return this.payments.flatMap((payment) => payment.covers).reduce((sum, line) => (line.lineId === lineId ? sum + line.qty : sum), 0);
+  }
+
+  /** What someone owes for their dishes: their share of the discount off, and never more than is left. */
+  shareValue(lines: ReturnedLine[]): Money {
+    if (lines.length === 0) return ZERO;
+    const coming = (lineId: string) => lines.reduce((sum, line) => (line.lineId === lineId ? sum + line.qty : sum), 0);
+    const live = this.lines.filter((line) => line.isLive);
+    const due = this.amountDue();
+    // Whoever takes the last dishes pays what is left: the rounding and any delivery fee.
+    if (live.every((line) => this.paidQty(line.id) + coming(line.id) >= line.qty)) return due;
+    const value = this.priceOf(live, coming);
+    return value < due ? value : due;
+  }
+
+  /** What one pays when those still to pay divide the rest; rounded up, so the last pays less. */
+  evenShare(people: number): Money {
+    const count = BigInt(people);
+    return (this.amountDue() + count - 1n) / count;
+  }
+
+  /** Dishes at what the customer pays for them, the bill's discount spread over all. */
+  private priceOf(live: OrderLine[], count: (lineId: string) => number): Money {
+    if (this.subtotal() === ZERO) return ZERO;
+    const value = sumMoney(live.map((line) => line.unitPriceMinor * BigInt(count(line.id))));
+    return (value * (this.total() - this.deliveryFee())) / this.subtotal();
   }
 
   // --- giving money back (batch 81) -------------------------------------------
@@ -500,8 +508,7 @@ export class Order {
     const live = this.lines.filter((line) => line.isLive);
     // The last of the food takes what is left, so rounding loses nothing.
     if (live.every((line) => this.returnedQty(line.id) + coming(line.id) >= line.qty)) return maxMoney(food - this.refundedMinor(), ZERO);
-    const value = sumMoney(live.map((line) => line.unitPriceMinor * BigInt(coming(line.id))));
-    return this.subtotal() === ZERO ? ZERO : (value * food) / this.subtotal();
+    return this.priceOf(live, coming);
   }
 
   refund(input: NewRefund): RefundSnapshot {

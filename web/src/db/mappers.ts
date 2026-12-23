@@ -124,6 +124,8 @@ function paymentToRecord(payment: PaymentSnapshot): PaymentRecord {
     reference: payment.reference,
     customerId: payment.customerId,
     unconfirmed: payment.unconfirmed ?? false,
+    ...(payment.covers ? { covers: payment.covers } : {}),
+    ...(payment.changeGiven ? { changeGiven: true } : {}),
     takenAt: payment.takenAt,
   };
 }
@@ -138,6 +140,8 @@ function paymentRecordToSnapshot(record: PaymentRecord): PaymentSnapshot {
     reference: record.reference,
     customerId: record.customerId,
     unconfirmed: record.unconfirmed ?? false,
+    ...(record.covers ? { covers: record.covers } : {}),
+    ...(record.changeGiven ? { changeGiven: true } : {}),
     takenAt: record.takenAt,
   };
 }

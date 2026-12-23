@@ -41,6 +41,8 @@ import { setFlash } from '@/lib/flash';
 import { usePos } from './PosProvider';
 import { MAX_REFERENCE_LENGTH, cleanReference, isUsableReference } from './paymentReference';
 import { quickCashOptions } from './quickCash';
+import { ShareDialog } from './ShareDialog';
+import { payShare, type Share } from './share';
 import { useShortcuts, type ShortcutMap } from './useShortcuts';
 
 const METHOD_LABEL_KEY = {
@@ -70,6 +72,10 @@ export function PaymentScreen() {
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   // A transfer or wallet payment waiting for its reference.
   const [referenceFor, setReferenceFor] = useState<'bank' | 'wallet' | null>(null);
+  // One person's part of the bill, being paid now (batch 83).
+  const [share, setShare] = useState<Share | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [people, setPeople] = useState(2);
   const [closing, setClosing] = useState(false);
   // The bill is closed and change is owed: the screen says so, large, until
   // the cashier has handed it over. Closing used to jump straight to a new
@@ -78,6 +84,11 @@ export function PaymentScreen() {
 
   useEffect(() => {
     void customerRepository.list().then(setCustomers).catch(() => setCustomers([]));
+  }, []);
+
+  // «تقسيم» on the order screen lands here with the question already open.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('split')) setSharing(true);
   }, []);
 
   const order = pos.activeOrder;
@@ -133,9 +144,30 @@ export function PaymentScreen() {
   const paid = order.amountPaid();
   const paidPercent = total > 0n ? Number((paid * 100n) / total) : 100;
   const payments = order.toSnapshot().payments;
-  // What a method tap charges right now: the typed amount, capped at the
-  // balance, or the whole balance when nothing has been typed.
-  const chargeAmount = enteredMinor > 0n ? (enteredMinor > due ? due : enteredMinor) : due;
+  // What is being paid now: one person's share, or all that is left.
+  const owed = share && share.amountMinor < due ? share.amountMinor : due;
+  // What a method tap charges right now: the typed amount, capped at what is
+  // owed, or the whole of it when nothing has been typed.
+  const chargeAmount = enteredMinor > 0n ? (enteredMinor > owed ? owed : enteredMinor) : owed;
+  // One person's change goes back as they pay, while others still owe.
+  const givenNow = (amount: bigint, tendered: bigint) => share !== null && tendered > amount && due > amount;
+  const payNotice = (method: PaymentMethod, amount: bigint, change: bigint) => {
+    const left = order.amountDue();
+    if (left <= 0n) return i18n.t('pos.payment.settled');
+    if (change > 0n) return i18n.t('pos.share.giveChange', { change: i18n.money(change), left: i18n.money(left) });
+    return i18n.t('pos.payment.added', { method: i18n.t(METHOD_LABEL_KEY[method]), amount: i18n.money(amount) });
+  };
+  // Count a payment against the share; the dishes go with the one that completes it.
+  const settleShare = (amount: bigint) => {
+    const { covers, left } = payShare(share, amount);
+    return {
+      covers,
+      done: () => {
+        setShare(left);
+        if (share && !left) setPeople((count) => Math.max(count - 1, 1));
+      },
+    };
+  };
 
   const press = (value: string) => {
     if (value === 'back') setEntered((current) => current.slice(0, -1));
@@ -151,18 +183,13 @@ export function PaymentScreen() {
       setFeedback({ tone: 'ok', text: i18n.t('pos.payment.settledAlready') });
       return;
     }
-    const amount = tendered > due ? due : tendered;
+    const amount = tendered > owed ? owed : tendered;
+    const { covers, done } = settleShare(amount);
     try {
-      pos.addPayment({ method: 'cash', amountMinor: amount, tenderedMinor: tendered });
+      pos.addPayment({ method: 'cash', amountMinor: amount, tenderedMinor: tendered, covers, changeGiven: givenNow(amount, tendered) });
+      done();
       setEntered('');
-      const stillDue = order.amountDue();
-      setFeedback({
-        tone: 'ok',
-        text:
-          stillDue <= 0n
-            ? i18n.t('pos.payment.settled')
-            : i18n.t('pos.payment.added', { method: i18n.t(METHOD_LABEL_KEY.cash), amount: i18n.money(amount) }),
-      });
+      setFeedback({ tone: 'ok', text: payNotice('cash', amount, tendered - amount) });
     } catch (error) {
       setFeedback({ tone: 'error', text: describe(error) });
     }
@@ -198,35 +225,27 @@ export function PaymentScreen() {
       setFeedback({ tone: 'ok', text: i18n.t('pos.payment.settledAlready') });
       return;
     }
-    const amount = enteredMinor > 0n ? (enteredMinor > due ? due : enteredMinor) : due;
+    const amount = chargeAmount;
     if (amount <= 0n) {
       setFeedback({ tone: 'error', text: i18n.t('error.payment_invalid') });
       return;
     }
+    const { covers, done } = settleShare(amount);
     try {
       if (method === 'cash') {
-        const tendered = enteredMinor > 0n ? enteredMinor : due;
-        pos.addPayment({ method, amountMinor: amount, tenderedMinor: tendered });
+        const tendered = enteredMinor > 0n ? enteredMinor : owed;
+        pos.addPayment({ method, amountMinor: amount, tenderedMinor: tendered, covers, changeGiven: givenNow(amount, tendered) });
       } else if (method === 'credit') {
         // Handled by the picker; see `payCredit`.
-        pos.addPayment({ method, amountMinor: amount, customerId });
+        pos.addPayment({ method, amountMinor: amount, customerId, covers });
       } else {
-        pos.addPayment({ method, amountMinor: amount, reference: cleanReference(reference), unconfirmed });
+        pos.addPayment({ method, amountMinor: amount, reference: cleanReference(reference), unconfirmed, covers });
       }
+      done();
       setEntered('');
       // Read the balance *after* the payment landed, so the message tells the
       // cashier what to do next rather than what was true a moment ago.
-      const stillDue = order.amountDue();
-      setFeedback({
-        tone: 'ok',
-        text:
-          stillDue <= 0n
-            ? i18n.t('pos.payment.settled')
-            : i18n.t('pos.payment.added', {
-                method: i18n.t(METHOD_LABEL_KEY[method]),
-                amount: i18n.money(amount),
-              }),
-      });
+      setFeedback({ tone: 'ok', text: payNotice(method, amount, method === 'cash' && enteredMinor > amount ? enteredMinor - amount : 0n) });
     } catch (error) {
       setFeedback({ tone: 'error', text: describe(error) });
     }
@@ -247,9 +266,17 @@ export function PaymentScreen() {
     });
   };
 
+  // Whose payment this was, by what they ate.
+  const coveredNames = (covers: Share['covers'] = []) =>
+    covers
+      .map(({ lineId, qty }) => `${order.toSnapshot().lines.find((line) => line.id === lineId)?.nameAr ?? ''} ×${i18n.int(qty)}`)
+      .join(i18n.locale === 'ar' ? '، ' : ', ');
+
   const removePayment = (paymentId: string) => {
     try {
       pos.removePayment(paymentId);
+      // The share was worked out with that payment on the bill.
+      setShare(null);
       setFeedback({ tone: 'ok', text: i18n.t('pos.payment.removed') });
     } catch (error) {
       setFeedback({ tone: 'error', text: describe(error) });
@@ -260,7 +287,7 @@ export function PaymentScreen() {
     if (closing) return;
     setClosing(true);
     const number = order.toSnapshot().number;
-    const change = order.changeDue();
+    const change = order.changeToHand();
     try {
       await pos.closeActiveOrder();
       if (change > 0n) {
@@ -329,24 +356,36 @@ export function PaymentScreen() {
               warning — which is also why splitting a bill felt impossible. */}
           <div className="flex items-center justify-between gap-12 rounded-lg border border-line bg-surface px-16 py-12">
             <div className="flex min-w-0 flex-col">
-              <span className="text-ar-sm text-text-muted">{i18n.t('pos.payment.amountToCharge')}</span>
+              <span className="text-ar-sm text-text-muted">{i18n.t(share ? 'pos.share.now' : 'pos.payment.amountToCharge')}</span>
               <span className="truncate text-ar-xs text-text-muted">
                 {due <= 0n
                   ? i18n.t('pos.payment.settledAlready')
-                  : enteredMinor >= due
-                    ? i18n.t('pos.payment.changePreview', { change: i18n.money(enteredMinor - due) })
+                  : enteredMinor >= owed
+                    ? i18n.t('pos.payment.changePreview', { change: i18n.money(enteredMinor - owed) })
                     : enteredMinor > 0n
                       ? i18n.t('pos.payment.partial')
-                      : i18n.t('pos.payment.splitHint')}
+                      : share
+                        ? coveredNames(share.covers)
+                        : i18n.t('pos.payment.splitHint')}
               </span>
             </div>
             <div className="flex flex-none items-center gap-10">
               <Numeric className={enteredMinor > 0n ? 'text-num-3xl font-semibold text-accent' : 'text-num-3xl font-semibold text-text-muted'}>
                 {i18n.money(chargeAmount)}
               </Numeric>
-              {enteredMinor > 0n ? (
-                <Button variant="secondary" onClick={() => setEntered('')}>
+              {enteredMinor > 0n || share ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setEntered('');
+                    setShare(null);
+                  }}
+                >
                   {i18n.t('pos.payment.clear')}
+                </Button>
+              ) : due > 0n ? (
+                <Button variant="secondary" onClick={() => setSharing(true)}>
+                  {i18n.t('pos.actions.split')}
                 </Button>
               ) : null}
             </div>
@@ -365,14 +404,14 @@ export function PaymentScreen() {
                   amounts above it. These were fixed at 5,000 to 20,000, all
                   below a typical bill, so a tap made a partial payment. Each
                   takes the cash in one tap (batch 31). */}
-              {quickCashOptions(due).map((amount) => (
+              {quickCashOptions(owed).map((amount) => (
                 <QuickCashButton
                   key={amount.toString()}
                   label={i18n.money(amount)}
                   onClick={() => payCash(amount)}
                 />
               ))}
-              <QuickCashButton label={i18n.t('pos.payment.exactCash')} onClick={() => payCash(due)} />
+              <QuickCashButton label={i18n.t('pos.payment.exactCash')} onClick={() => payCash(owed)} />
             </div>
           </div>
           <Keypad keys={keys} onPress={press} />
@@ -396,7 +435,7 @@ export function PaymentScreen() {
                 <div className="min-w-0 flex-1">
                   <AmountRow
                     label={i18n.t(METHOD_LABEL_KEY[payment.method])}
-                    note={payment.reference || undefined}
+                    note={payment.reference || coveredNames(payment.covers) || undefined}
                     amount={i18n.money(payment.amountMinor)}
                     tone={payment.method === 'credit' ? 'credit' : 'neutral'}
                   />
@@ -423,7 +462,7 @@ export function PaymentScreen() {
                 once paid, the change to hand back. Only that one: the panel
                 was titled «المتبقي» over a row of the same name, and showed
                 «الباقي للعميل ٠» while money was still owed (batch 31). */}
-            {due > 0n || order.changeDue() === 0n ? (
+            {due > 0n || order.changeToHand() === 0n ? (
               <div className="flex items-baseline justify-between">
                 <span className="text-ar-lg font-semibold">{i18n.t('pos.payment.remaining')}</span>
                 <Numeric className={due > 0n ? 'text-num-5xl font-semibold text-warning' : 'text-num-5xl font-semibold text-success'}>
@@ -433,7 +472,7 @@ export function PaymentScreen() {
             ) : (
               <div className="flex items-baseline justify-between">
                 <span className="text-ar-lg font-semibold">{i18n.t('pos.payment.change')}</span>
-                <Numeric className="text-num-5xl font-semibold text-success">{i18n.money(order.changeDue())}</Numeric>
+                <Numeric className="text-num-5xl font-semibold text-success">{i18n.money(order.changeToHand())}</Numeric>
               </div>
             )}
           </CalloutPanel>
@@ -450,6 +489,20 @@ export function PaymentScreen() {
           </div>
         </aside>
       </div>
+
+      {sharing && due > 0n ? (
+        <ShareDialog
+          order={order}
+          people={people}
+          onPeople={setPeople}
+          onPick={(picked) => {
+            setEntered('');
+            setShare(picked);
+            setSharing(false);
+          }}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
 
       {referenceFor ? (
         <ReferenceDialog

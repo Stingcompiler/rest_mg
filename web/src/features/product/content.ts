@@ -157,6 +157,14 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
         q: 'هل لزبائني صفحة للطلب؟',
         a: 'نعم. صفحة عامة بقائمتك وطلب للتوصيل أو الاستلام. ويمكنك إغلاق الطلب منها متى شئت.',
       },
+      {
+        q: 'هل يكشف إشعار التحويل المزور؟',
+        a: 'لا، فهو لا يتصل بالبنك. لكنه ينبّه إلى رقم سبق تسجيله على الجهاز. ويعرض للمدير كل التحويلات ليطابقها مع حسابه.',
+      },
+      {
+        q: 'هل يتابع المصروفات والمواد الخام؟',
+        a: 'نعم. يسجل الكاشير ما صُرف من الدرج وسببه. ويجرد المدير أهم المواد يوميًا، بلا وصفات.',
+      },
       { q: 'كيف أبدأ؟', a: 'تواصل معنا، ونحدد معك ما يناسب مطعمك.' },
     ],
     closing: { title: 'هل تريد اوردراك في مطعمك؟', body: 'تواصل معنا، ونحدد معك الخطوة التالية.' },
@@ -256,6 +264,14 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
       {
         q: 'Do my customers get an ordering page?',
         a: 'Yes. A public page with your menu, and ordering for delivery or pickup. You can close ordering from it whenever you like.',
+      },
+      {
+        q: 'Can it spot a fake transfer notice?',
+        a: 'No, it does not connect to the bank. It does warn about a reference already recorded on that device. The manager sees every transfer, to match against the account.',
+      },
+      {
+        q: 'Does it follow expenses and raw materials?',
+        a: 'Yes. The cashier records what was paid out of the drawer, and why. The manager counts the main materials each day, without recipes.',
       },
       { q: 'How do I start?', a: 'Talk to us, and we will work out with you what suits your restaurant.' },
     ],

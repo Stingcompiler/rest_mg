@@ -335,7 +335,6 @@
   "error.shift_variance_needs_reason": "A cash difference needs a reason",
   "error.shift_already_closed": "This shift is already closed",
   "error.cart_not_found": "Cart not found",
-  "error.nothing_to_split": "There is nothing to split",
   "error.unknown": "That could not be completed",
   "pos.payment.added": "{method} payment of {amount} recorded",
   "pos.payment.settled": "Fully paid — you can close the bill",
@@ -509,7 +508,6 @@
   "pos.discount.amount": "Discount amount",
   "pos.discount.apply": "Apply discount",
   "pos.discount.clear": "Remove discount",
-  "pos.actions.soon": "Not available yet",
   "pos.cart.nothingToSend": "Add an item first",
   "pos.shift.closing": "Closing…",
   "pos.shift.alreadyClosed": "This shift has already been closed.",
@@ -1141,5 +1139,16 @@
   "manager.tables.count.two": "{count} tables",
   "manager.tables.count.few": "{count} tables",
   "manager.tables.count.many": "{count} tables",
-  "manager.tables.count.other": "{count} tables"
+  "manager.tables.count.other": "{count} tables",
+  "pos.share.title": "Split the bill",
+  "pos.share.byDish": "By dish",
+  "pos.share.evenly": "Evenly",
+  "pos.share.people": "How many people will pay the rest?",
+  "pos.share.fewer": "One person fewer",
+  "pos.share.additional": "One additional person",
+  "pos.share.allPaid": "Every dish is paid for. Divide the rest evenly.",
+  "pos.share.amount": "This person pays",
+  "pos.share.take": "Pay this share",
+  "pos.share.now": "One person's share",
+  "pos.share.giveChange": "Give back {change}. The bill still owes {left}"
 }

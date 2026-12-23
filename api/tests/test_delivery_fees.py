@@ -72,7 +72,7 @@ class FeeTests(DeliveryTestCase):
 
     def test_the_manager_sets_the_areas_and_the_page_shows_them(self):
         manager = self.as_("manager")
-        url = f"/api/v1/profiles/{self.profile.id}/"
+        url = f"/api/v1/profile/{self.profile.id}/"
         body = {"id": str(self.profile.id), "slug": "mataam", "name_ar": "مطعم",
                 "landing_page_enabled": True, "online_ordering_enabled": True}
         areas = [{"name_ar": " الرياض ", "fee_minor": "2500"}]
@@ -128,8 +128,7 @@ class DriverTests(DeliveryTestCase):
         now = timezone.now()
         Payment.objects.create(id=uuid.uuid4(), branch=self.branch, order=order, method="cash",
                                amount_minor=order.total_minor, taken_at=now, created_at=now, updated_at=now)
-        order.status = Order.Status.CLOSED
-        order.save()
+        Order.objects.filter(id=order.id).update(status=Order.Status.CLOSED)
 
     def test_the_driver_is_named_when_the_order_goes_out(self):
         order = self.ready()

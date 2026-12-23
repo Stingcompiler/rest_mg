@@ -40,6 +40,13 @@ class RestaurantProfile(BaseModel):
     # [{"provider": "terhaga", "url": "...", "enabled": true}]
     delivery_links = models.JSONField(default=list, blank=True)
 
+    # [{"name_ar": "أركويت", "fee_minor": "3000"}]: where the restaurant delivers, and
+    # for how much (batch 76). Empty: anywhere, and the fee is agreed by phone.
+    delivery_areas = models.JSONField(default=list, blank=True)
+    # The account a customer sends a transfer to. Shown on the page, so the page
+    # offers paying by transfer only when it is set.
+    transfer_details = models.CharField(max_length=240, blank=True)
+
     landing_page_enabled = models.BooleanField(default=False)
     # Separate from publishing: a restaurant can show its menu before it is
     # ready to collect delivery orders. Off until the manager turns it on.

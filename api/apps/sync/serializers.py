@@ -29,6 +29,8 @@ class OrderPushSerializer(serializers.Serializer):
     customer_id = serializers.UUIDField(required=False, allow_null=True)
     subtotal_minor = MoneyField()
     discount_minor = MoneyField(required=False, default=0)
+    # Absent from a till that has not updated yet (batch 76).
+    delivery_fee_minor = MoneyField(required=False, default=0)
     total_minor = MoneyField()
     opened_at = serializers.DateTimeField()
     sent_at = serializers.DateTimeField(required=False, allow_null=True)
@@ -63,9 +65,14 @@ class OrderPushSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"discount_minor": "Discount may not exceed the subtotal."}
             )
-        if total != subtotal - discount:
+        fee = attrs.get("delivery_fee_minor", 0)
+        if fee and attrs["type"] != Order.Type.DELIVERY:
             raise serializers.ValidationError(
-                {"total_minor": f"Total must equal subtotal − discount ({subtotal - discount})."}
+                {"delivery_fee_minor": "Only a delivery carries a delivery fee."}
+            )
+        if total != subtotal - discount + fee:
+            raise serializers.ValidationError(
+                {"total_minor": f"Total must equal subtotal − discount + fee ({subtotal - discount + fee})."}
             )
 
         line_sum = sum(

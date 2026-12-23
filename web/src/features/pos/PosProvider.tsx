@@ -59,7 +59,7 @@ import {
   startPrintPump,
   type KitchenPaper,
 } from '@/print';
-import { RESTAURANT_IDENTITY_KEY, type RestaurantIdentity } from '@/sync';
+import { RESTAURANT_IDENTITY_KEY, type DeliveryArea, type RestaurantIdentity } from '@/sync';
 import { readLocale, readNumerals } from '@/i18n/preferences';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { seedCategories, seedItems } from './seed-data';
@@ -147,6 +147,9 @@ interface PosContextValue {
   noteLine(lineId: string, note: string): void;
   setOrderType(type: OrderType): void;
   applyDiscount(amountMinor: Money): void;
+  /** The restaurant's areas and fees, from the last sync (batch 76). */
+  deliveryAreas: DeliveryArea[];
+  setDeliveryFee(amountMinor: Money): void;
   /** Send what the kitchen does not have yet. Null when nothing was sent. */
   sendToKitchen(): KitchenSend | null;
 
@@ -260,8 +263,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // The receipt's header: the restaurant's profile, which every pull brings.
+  const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>([]);
   const refreshIdentity = useCallback(async () => {
-    setRestaurantIdentity((await settingsRepository.get<RestaurantIdentity>(RESTAURANT_IDENTITY_KEY)) ?? null);
+    const identity = (await settingsRepository.get<RestaurantIdentity>(RESTAURANT_IDENTITY_KEY)) ?? null;
+    setRestaurantIdentity(identity);
+    setDeliveryAreas(identity?.deliveryAreas ?? []);
   }, []);
 
   const refreshPending = useCallback(async () => {
@@ -322,7 +328,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       await seedOrRepairMenu();
       const menu = await loadMenu(menuRepository);
-      setRestaurantIdentity((await settingsRepository.get<RestaurantIdentity>(RESTAURANT_IDENTITY_KEY)) ?? null);
+      await refreshIdentity();
 
       // Restore any open carts left on the device.
       const openRecords = await orderRepository.listOpen();
@@ -560,6 +566,17 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       const order = cartRef.current.active();
       if (!order) return;
       order.applyDiscount(amountMinor);
+      persistOrder(order);
+      bump();
+    },
+    [bump, persistOrder],
+  );
+
+  const setDeliveryFee = useCallback(
+    (amountMinor: Money) => {
+      const order = cartRef.current.active();
+      if (!order) return;
+      order.setDeliveryFee(amountMinor);
       persistOrder(order);
       bump();
     },
@@ -906,6 +923,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       noteLine,
       setOrderType,
       applyDiscount,
+      deliveryAreas,
+      setDeliveryFee,
       sendToKitchen,
       addPayment,
       removePayment,

@@ -71,6 +71,10 @@ class Order(BaseModel):
         COLLECTED = "collected", "Collected"
         CANCELLED = "cancelled", "Cancelled"
 
+    class PaymentChoice(models.TextChoices):
+        CASH = "cash", "Cash on delivery"
+        TRANSFER = "transfer", "Bank transfer"
+
     number = models.CharField(max_length=32, db_index=True)
     type = models.CharField(max_length=16, choices=Type.choices, default=Type.DINE_IN)
     status = models.CharField(
@@ -101,6 +105,12 @@ class Order(BaseModel):
     customer_address = models.CharField(max_length=300, blank=True)
     customer_area = models.CharField(max_length=120, blank=True)
     customer_notes = models.CharField(max_length=400, blank=True)
+    # How the customer said they will pay, chosen on the page (batch 76). A
+    # promise, not a payment: the money is still recorded at the till.
+    payment_choice = models.CharField(max_length=16, choices=PaymentChoice.choices, blank=True)
+    # Who took it out, so the cash in their pocket has a name (batch 76).
+    driver_name = models.CharField(max_length=80, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
     # The visitor's checkout attempt (the Idempotency-Key header). A retried
     # submission of the same attempt finds this order instead of creating a
     # second one; a new attempt with the same items is a new order.
@@ -108,6 +118,8 @@ class Order(BaseModel):
 
     subtotal_minor = models.BigIntegerField(default=0)
     discount_minor = models.BigIntegerField(default=0)
+    # On top of the food and outside the discount: total = subtotal − discount + fee.
+    delivery_fee_minor = models.BigIntegerField(default=0)
     total_minor = models.BigIntegerField(default=0)
 
     opened_at = models.DateTimeField()

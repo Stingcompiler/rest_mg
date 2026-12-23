@@ -37,6 +37,8 @@ export interface OrderSnapshot {
   tableId: string | null;
   customerId: string | null;
   discountMinor: Money;
+  /** Charged for the delivery, on top of the food. Absent before batch 76. */
+  deliveryFeeMinor?: Money;
   openedAt: string;
   sentAt: string | null;
   closedAt: string | null;
@@ -221,6 +223,7 @@ export class Order {
   setType(type: OrderType): void {
     this.assertMutable();
     this.state.type = type;
+    if (type !== 'delivery') this.state.deliveryFeeMinor = ZERO;
   }
 
   /**
@@ -248,6 +251,21 @@ export class Order {
       'A discount cannot be larger than the bill it discounts.',
     );
     this.state.discountMinor = amountMinor;
+  }
+
+  /** What the delivery costs the customer. A delivery only, and outside the discount. */
+  setDeliveryFee(amountMinor: Money): void {
+    this.assertMutable();
+    assert(
+      amountMinor >= 0n && (amountMinor === 0n || this.state.type === 'delivery'),
+      'invalid_delivery_fee',
+      'Only a delivery carries a fee, and it may not be negative.',
+    );
+    this.state.deliveryFeeMinor = amountMinor;
+  }
+
+  deliveryFee(): Money {
+    return this.state.deliveryFeeMinor ?? ZERO;
   }
 
   addPayment(input: NewPaymentInput): Payment {
@@ -279,7 +297,7 @@ export class Order {
   }
 
   total(): Money {
-    return maxMoney(this.subtotal() - this.state.discountMinor, ZERO);
+    return maxMoney(this.subtotal() - this.state.discountMinor, ZERO) + this.deliveryFee();
   }
 
   amountPaid(): Money {

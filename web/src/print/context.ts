@@ -52,6 +52,7 @@ export function buildPrintContext(locale: Locale, numerals: Numerals): PrintCont
       table: t('print.table'),
       subtotal: t('pos.cart.subtotal'),
       discount: t('pos.cart.discount'),
+      deliveryFee: t('pos.fee.label'),
       total: t('pos.cart.total'),
       change: t('pos.payment.change'),
       paid: t('pos.payment.recorded'),

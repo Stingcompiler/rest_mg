@@ -32,7 +32,8 @@ export type DomainErrorCode =
   | 'drawer_short'
   | 'movement_note_required'
   | 'movement_locked'
-  | 'exceeds_balance';
+  | 'exceeds_balance'
+  | 'invalid_delivery_fee';
 
 export class DomainError extends Error {
   constructor(

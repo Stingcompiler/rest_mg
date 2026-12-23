@@ -19,6 +19,8 @@ assert it would be asking them to report on a room they cannot see.
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -111,7 +113,7 @@ class OrderViewSet(viewsets.ViewSet):
         # The full order list — with every POS order's financials — is a
         # manager's. The delivery-only view and advancing a delivery's status are
         # also the cashier's job, so those two widen the audience by a role.
-        if self.action in {"delivery_status", "deliveries"}:
+        if self.action in {"delivery_status", "deliveries", "drivers"}:
             return [IsOrderProcessor()]
         return [IsManager()]
 
@@ -133,6 +135,39 @@ class OrderViewSet(viewsets.ViewSet):
         total = orders.count()
         rows = OrderReadSerializer(orders[offset : offset + limit], many=True).data
         return Response(page(rows, total, limit, offset))
+
+    @action(detail=False, methods=["get"], url_path="drivers")
+    def drivers(self, request):
+        """The cash each driver still holds, and the names used lately (batch 76).
+
+        A driver holds the money of an order they took out until the till takes
+        it. One paid by transfer is not in anybody's pocket, so it is left out.
+        """
+        orders = visible(Order.objects, request.user).exclude(driver_name="")
+        out = (
+            orders.filter(
+                status=Order.Status.SENT,
+                delivery_status__in=[Order.DeliveryStatus.OUT_FOR_DELIVERY, Order.DeliveryStatus.DELIVERED],
+            )
+            .exclude(payment_choice=Order.PaymentChoice.TRANSFER)
+            .prefetch_related("payments")
+            .order_by("dispatched_at")
+        )
+        held: dict[str, dict] = {}
+        for order in out:
+            if not order.amount_due_minor:
+                continue
+            row = held.setdefault(order.driver_name, {"order_count": 0, "cash": 0, "since": order.dispatched_at})
+            row["order_count"] += 1
+            row["cash"] += order.amount_due_minor
+        recent = orders.filter(dispatched_at__gte=timezone.now() - timedelta(days=60))
+        return Response({
+            "drivers": [
+                {"name": name, "order_count": row["order_count"], "cash_minor": str(row["cash"]), "since": row["since"]}
+                for name, row in sorted(held.items(), key=lambda pair: -pair[1]["cash"])
+            ],
+            "names": sorted(set(recent.order_by().values_list("driver_name", flat=True)))[:30],
+        })
 
     @action(detail=True, methods=["post"], url_path="delivery-status")
     def delivery_status(self, request, pk=None):
@@ -222,12 +257,25 @@ class OrderViewSet(viewsets.ViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        if target != order.delivery_status:
+        # Named as it goes out, and still correctable while it is out.
+        driver = str(request.data.get("driver_name") or "").strip()[:80]
+        previous_driver = order.driver_name
+        renamed = (
+            target == Order.DeliveryStatus.OUT_FOR_DELIVERY and bool(driver) and driver != previous_driver
+        )
+
+        if target != order.delivery_status or renamed:
             previous = order.delivery_status
             now = timezone.now()
             order.delivery_status = target
             order.updated_at = now
             written = ["delivery_status", "updated_at", "server_updated_at"]
+            if target == Order.DeliveryStatus.OUT_FOR_DELIVERY and target != previous:
+                order.dispatched_at = now
+                written.append("dispatched_at")
+            if renamed:
+                order.driver_name = driver
+                written.append("driver_name")
             if cancelling:
                 order.status = Order.Status.VOID
                 order.closed_at = now
@@ -240,7 +288,8 @@ class OrderViewSet(viewsets.ViewSet):
                 target=order,
                 target_label=f"#{order.number}",
                 metadata={
-                    "delivery_status": [previous, target],
+                    **({"delivery_status": [previous, target]} if previous != target else {}),
+                    **({"driver_name": [previous_driver, driver]} if renamed else {}),
                     **({"reason": reason} if cancelling else {}),
                 },
             )

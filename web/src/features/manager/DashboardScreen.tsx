@@ -195,6 +195,12 @@ function Dashboard({
                   : undefined
             }
           />
+          <LedgerRow
+            label={i18n.t('manager.money.deliveryFees')}
+            value={money(data.delivery_fees_minor ?? '0')}
+            unit={unit}
+            zero={isZero(data.delivery_fees_minor ?? '0')}
+          />
           <LedgerRow label={i18n.t('manager.money.discount')} value={money(data.discount_minor)} unit={unit} zero={isZero(data.discount_minor)} />
           <LedgerRow
             label={i18n.t('manager.money.void')}

@@ -117,7 +117,8 @@ class ReportViewSet(viewsets.ViewSet):
         }
 
         summary = orders.aggregate(
-            order_count=Count("id"), gross=Sum("total_minor"), discount=Sum("discount_minor")
+            order_count=Count("id"), gross=Sum("total_minor"), discount=Sum("discount_minor"),
+            delivery_fees=Sum("delivery_fee_minor"),
         )
         order_count = summary["order_count"] or 0
         gross = int(summary["gross"] or 0)
@@ -189,6 +190,8 @@ class ReportViewSet(viewsets.ViewSet):
                 "by_type": by_type,
                 # --- additive: the rest of the flow ---
                 "discount_minor": str(discount),
+                # Inside the gross: what was charged for delivery, not for food (batch 76).
+                "delivery_fees_minor": str(int(summary["delivery_fees"] or 0)),
                 "by_type_minor": by_type_minor,
                 "by_channel_minor": by_channel_minor,
                 "unpaid_order_count": unpaid_count,

@@ -50,6 +50,29 @@ def validate_hours_rows(rows):
     return rows
 
 
+_MAX_AREAS = 60
+
+
+def clean_delivery_areas(rows):
+    """Named areas with a fee each (batch 76). The name is what an order carries,
+    so two areas may not share one."""
+    if len(rows) > _MAX_AREAS:
+        raise serializers.ValidationError(f"At most {_MAX_AREAS} areas.")
+    cleaned = []
+    for index, row in enumerate(rows):
+        name = row.get("name_ar")
+        name = name.strip() if isinstance(name, str) else ""
+        fee = str(row.get("fee_minor", ""))
+        if not name or len(name) > 120:
+            raise serializers.ValidationError(f"Row {index}: an area needs a name of at most 120 characters.")
+        if not re.fullmatch(r"[0-9]{1,12}", fee):
+            raise serializers.ValidationError(f"Row {index}: fee_minor must be a whole amount.")
+        if any(other["name_ar"] == name for other in cleaned):
+            raise serializers.ValidationError(f"Row {index}: this area is already listed.")
+        cleaned.append({"name_ar": name, "fee_minor": str(int(fee))})
+    return cleaned
+
+
 class RestaurantProfileSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     slug = serializers.SlugField(max_length=80)
@@ -65,6 +88,8 @@ class RestaurantProfileSerializer(serializers.Serializer):
     hours = serializers.ListField(child=serializers.DictField(), required=False)
     photos = serializers.ListField(child=serializers.DictField(), required=False)
     delivery_links = serializers.ListField(child=serializers.DictField(), required=False)
+    delivery_areas = serializers.ListField(child=serializers.DictField(), required=False)
+    transfer_details = serializers.CharField(max_length=240, required=False, allow_blank=True)
     # Read-only and absolute, so the same string works from the manager app and
     # from a visitor's phone on the public page. The files themselves go up
     # through the dedicated `branding` action, never in this body.
@@ -90,6 +115,9 @@ class RestaurantProfileSerializer(serializers.Serializer):
 
     def validate_hours(self, value):
         return validate_hours_rows(value)
+
+    def validate_delivery_areas(self, value):
+        return clean_delivery_areas(value)
 
     def validate_slug(self, value):
         clashes = RestaurantProfile.objects.filter(slug=value)

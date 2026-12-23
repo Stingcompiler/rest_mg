@@ -10,6 +10,8 @@ export interface PlacedOrder {
   id: string;
   number: string;
   placedAt: number;
+  /** The customer said they would transfer: the account stays in reach (batch 76). */
+  payByTransfer?: boolean;
 }
 
 const KEEP_MS = 12 * 3_600_000;

@@ -63,6 +63,9 @@ class PublicOrderSerializer(serializers.Serializer):
     fulfilment = serializers.ChoiceField(choices=["delivery", "pickup"], required=False, default="delivery")
     customer_area = serializers.CharField(max_length=120, required=False, allow_blank=True)
     customer_notes = serializers.CharField(max_length=400, required=False, allow_blank=True)
+    payment_choice = serializers.ChoiceField(
+        choices=Order.PaymentChoice.choices, required=False, default=Order.PaymentChoice.CASH
+    )
     # Which restaurant's page the order came from (/r/<slug>). Required only
     # when more than one page is published.
     slug = serializers.SlugField(max_length=80, required=False)
@@ -78,10 +81,15 @@ def _confirmation(order: Order) -> dict:
     return {
         "id": str(order.id),
         "number": order.number,
+        "delivery_fee_minor": str(order.delivery_fee_minor),
         "total_minor": str(order.total_minor),
         "delivery_status": order.delivery_status,
         "item_count": sum(line.qty for line in order.lines.all()),
     }
+
+
+def _refused(code: str, message: str) -> Response:
+    return Response({"error": {"code": code, "message": message}}, status=status.HTTP_400_BAD_REQUEST)
 
 
 def _idempotency_key(request):
@@ -170,6 +178,20 @@ class PublicOrderView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
+
+        # The fee is the restaurant's for that area, never the page's word for it
+        # (batch 76). With no areas set the fee is agreed by phone, as before.
+        fee = 0
+        if data["fulfilment"] == "delivery" and profile.delivery_areas:
+            area = data.get("customer_area", "").strip()
+            if not area:
+                return _refused("area_required", "Choose the area to deliver to.")
+            match = next((row for row in profile.delivery_areas if row["name_ar"] == area), None)
+            if match is None:
+                return _refused("area_unknown", "The restaurant does not deliver to this area.")
+            data["customer_area"], fee = area, int(match["fee_minor"])
+        if data["payment_choice"] == Order.PaymentChoice.TRANSFER and not profile.transfer_details:
+            return _refused("transfer_unavailable", "This restaurant does not take transfers from the page.")
         branch_scope = Q() if profile.branch_id is None else in_branch_or_shared(profile.branch_id)
 
         # Resolve every line against the live menu. Price and name come from the
@@ -225,7 +247,7 @@ class PublicOrderView(APIView):
 
         try:
             with transaction.atomic():
-                order = self._create(profile, data, lines, subtotal, now, key)
+                order = self._create(profile, data, lines, subtotal, fee, now, key)
         except IntegrityError:
             # The same attempt arrived twice at once and the other one won.
             placed = Order.objects.filter(client_request_id=key).first() if key else None
@@ -236,7 +258,7 @@ class PublicOrderView(APIView):
         return Response(_confirmation(order), status=status.HTTP_201_CREATED)
 
     @staticmethod
-    def _create(profile, data, lines, subtotal, now, key) -> Order:
+    def _create(profile, data, lines, subtotal, fee, now, key) -> Order:
         """Write the order and its lines. Called inside the caller's transaction,
         which the order number's lock (next_online_number) relies on."""
         order = Order.objects.create(
@@ -256,7 +278,9 @@ class PublicOrderView(APIView):
             customer_notes=data.get("customer_notes", ""),
             subtotal_minor=subtotal,
             discount_minor=0,
-            total_minor=subtotal,
+            delivery_fee_minor=fee,
+            total_minor=subtotal + fee,
+            payment_choice=data["payment_choice"],
             opened_at=now,
             sent_at=now,
             created_at=now,

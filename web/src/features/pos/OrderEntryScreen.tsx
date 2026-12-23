@@ -50,6 +50,7 @@ import { getPrintService } from '@/print';
 import { DomainError, type MenuItem, type OrderType } from '@/domain';
 import { takeFlash } from '@/lib/flash';
 import { KitchenHandoffBanner, KitchenPaperDialog } from './KitchenHandoffBanner';
+import { PrinterStuckBanner, PrintersDialog } from './PrintersDialog';
 import { OpeningFloatDialog } from './OpeningFloatDialog';
 import { DeliveryFeeDialog } from './DeliveryFeeDialog';
 import { TableDialog } from './TableDialog';
@@ -89,6 +90,7 @@ export function OrderEntryScreen() {
   const [tableOpen, setTableOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [paperOpen, setPaperOpen] = useState(false);
+  const [printersOpen, setPrintersOpen] = useState(false);
   // A line the kitchen has, waiting for the reason it is being taken off.
   const [voiding, setVoiding] = useState<{ id: string; name: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -115,7 +117,8 @@ export function OrderEntryScreen() {
     if (!sent) return;
     setCartOpen(false);
     // Offline nothing has gone anywhere yet; the banner takes it from here.
-    if (!pos.online) setToast(i18n.t('pos.cart.savedNotSent'));
+    // A printer in the kitchen has it on paper; if not, the banner says so.
+    if (!pos.online && !pos.printers.kitchen) setToast(i18n.t('pos.cart.savedNotSent'));
     else setToast(i18n.t(sent.amendment ? 'pos.cart.sentChangesToast' : 'pos.cart.sentToast'));
   };
   // The keys of a till with a keyboard (batch 64): each does only what its
@@ -327,7 +330,18 @@ export function OrderEntryScreen() {
                 >
                   <StatusChip label={i18n.t('pos.printer.simulated')} tone="neutral" />
                 </button>
-              ) : null}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPrintersOpen(true)}
+                  className={pos.printers.cashier || pos.printers.kitchen ? 'hidden outline-none md:inline' : 'outline-none'}
+                >
+                  <StatusChip
+                    label={i18n.t(pos.printers.cashier || pos.printers.kitchen ? 'pos.printers.title' : 'pos.printers.setUp')}
+                    tone={pos.printers.cashier || pos.printers.kitchen ? 'neutral' : 'warning'}
+                  />
+                </button>
+              )}
               <Numeric className="hidden text-num-base sm:inline">{formatTime(new Date())}</Numeric>
               <SettingsMenu />
             </>
@@ -335,6 +349,7 @@ export function OrderEntryScreen() {
         />
 
         <KitchenHandoffBanner />
+        <PrinterStuckBanner />
 
         {pos.saveFailed ? (
           <div
@@ -501,6 +516,7 @@ export function OrderEntryScreen() {
         }}
       />
 
+      {printersOpen ? <PrintersDialog onClose={() => setPrintersOpen(false)} /> : null}
       {paperOpen ? <KitchenPaperDialog onClose={() => setPaperOpen(false)} /> : null}
 
       {pos.ready && pos.shift.needsOpeningFloat() ? <OpeningFloatDialog onConfirm={pos.setOpeningFloat} /> : null}

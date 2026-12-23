@@ -8,17 +8,15 @@ printer never blocks a close.
 
 ## The transport seam
 
-Browsers cannot open a raw TCP socket, so the real transport is a native socket
-in the Capacitor Android shell (decision 1 in `docs/PLAN.md`), reached on port
-9100. The app codes against the `PrintService` interface, never a socket:
+Browsers cannot open a raw TCP socket, so the real transport is a socket in the
+Android app (`android/` in this repository), reached on port 9100. The till codes
+against the `PrintService` interface, never a socket:
 
-- `TcpPrintService` — the real one; connects through a Capacitor TCP plugin.
-  When the plugin is absent (a plain browser), it fails, so jobs stay queued
-  rather than vanish.
-- `FakePrintService` — in-memory, for tests and the dev preview. Records what it
-  was asked to print and can be told to fail.
+- `TcpPrintService` — the real one; hands the bytes to the app through
+  `native.ts`. The addresses are the till's own setting (`printers.ts`).
+- `FakePrintService` — in-memory, for a plain browser and tests.
 
-`getPrintService()` picks the right one for the environment.
+`getPrintService()` picks by whether the app put `OrderakPrinter` in the page.
 
 ## The queue is the point
 
@@ -34,18 +32,13 @@ exponential backoff (2ⁿ s, capped at a minute). The pump drains on an interval
 and on reconnect. `drainPrintQueue` never throws — the worst case is that a job
 waits for the next run.
 
-## ESC/POS and Arabic
+## Arabic: the paper is drawn
 
-`escpos.ts` builds the byte stream (init, code page, alignment, bold, size, feed,
-cut); `document.ts` lays out a block model — a `row` justifies a name against an
-amount, mirrored by direction, so one template prints correctly in Arabic and
-English. Text is UTF-8 by default.
-
-**Arabic on thermal printers is firmware-dependent.** ESC/POS has no bidi engine;
-whether Arabic shapes and orders correctly depends on the printer's font and code
-page. This layer selects the code page and right-aligns; a CP864 shaping table,
-if a given printer needs one, is a per-device concern to validate on hardware —
-not baked in here.
+`document.ts` lays out a block model. For a real printer `raster.ts` draws it on
+a canvas in the app's own face and sends the image (`GS v 0`), so joining letters
+and their order never depend on a printer's firmware or code page. `escpos.ts`
+adds the reset and the cut. The text renderer is what the stand-in gets, and the
+fallback if drawing fails.
 
 ## Verified
 

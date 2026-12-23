@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The signing key is the owner's and never in the repository. Without it only
+// the debug build can be made: an update must carry the key of the app it
+// replaces, or Android asks to remove the app first, and the bills on it with it.
+def keyFile = System.getenv('ORDERAK_KEYSTORE')
+
+android {
+    namespace 'pro.stingdev.orderak'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'pro.stingdev.orderak'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('ORDERAK_VERSION_CODE') ?: '1') as int)
+        versionName "1.${System.getenv('ORDERAK_VERSION_CODE') ?: '0'}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (keyFile) {
+            owner {
+                storeFile file(keyFile)
+                storePassword System.getenv('ORDERAK_KEYSTORE_PASSWORD')
+                keyAlias 'orderak'
+                keyPassword System.getenv('ORDERAK_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Beside the real one, never over it: they do not share a key.
+            applicationIdSuffix '.debug'
+        }
+        release {
+            minifyEnabled false
+            if (keyFile) signingConfig signingConfigs.owner
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

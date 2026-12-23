@@ -53,6 +53,24 @@ export function KitchenHandoffBanner() {
   );
 }
 
+/** When this till prints the kitchen's tickets by itself. */
+export function KitchenPaperChoice() {
+  const pos = usePos();
+  const i18n = useI18n();
+  return (
+    <div className="flex flex-col gap-10">
+      <span className="text-ar-base font-medium">{i18n.t('pos.kitchenPaper.title')}</span>
+      <SegmentedControl<KitchenPaper>
+        ariaLabel={i18n.t('pos.kitchenPaper.title')}
+        value={pos.kitchenPaper}
+        onChange={pos.setKitchenPaper}
+        options={KITCHEN_PAPER.map((value) => ({ value, label: i18n.t(`pos.kitchenPaper.${value}` as const) }))}
+      />
+      <p className="text-ar-base text-text">{i18n.t(`pos.kitchenPaper.${pos.kitchenPaper}Hint` as const)}</p>
+    </div>
+  );
+}
+
 /** How this till puts kitchen tickets on paper, opened from the printer chip. */
 export function KitchenPaperDialog({ onClose }: { onClose(): void }) {
   const pos = usePos();
@@ -72,13 +90,7 @@ export function KitchenPaperDialog({ onClose }: { onClose(): void }) {
       >
         <h2 className="text-ar-lg font-semibold text-text">{i18n.t('pos.kitchenPaper.title')}</h2>
         <p className="text-ar-base text-text-muted">{i18n.t('pos.printer.simulatedHint')}</p>
-        <SegmentedControl<KitchenPaper>
-          ariaLabel={i18n.t('pos.kitchenPaper.title')}
-          value={pos.kitchenPaper}
-          onChange={pos.setKitchenPaper}
-          options={KITCHEN_PAPER.map((value) => ({ value, label: i18n.t(`pos.kitchenPaper.${value}` as const) }))}
-        />
-        <p className="text-ar-base text-text">{i18n.t(`pos.kitchenPaper.${pos.kitchenPaper}Hint` as const)}</p>
+        <KitchenPaperChoice />
         <Button variant="secondary" size="lg" onClick={onClose}>
           {i18n.t('common.back')}
         </Button>

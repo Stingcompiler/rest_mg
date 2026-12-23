@@ -15,8 +15,8 @@ import { anOrder, freshDbName } from './fixtures';
 beforeEach(() => resetConnectionsForTests());
 
 describe('schema version', () => {
-  it('is derived from the ladder, and the ladder currently ends at 4', () => {
-    expect(SCHEMA_VERSION).toBe(4);
+  it('is derived from the ladder, and the ladder currently ends at 5', () => {
+    expect(SCHEMA_VERSION).toBe(5);
   });
 });
 
@@ -37,6 +37,7 @@ describe('fresh install', () => {
         STORES.syncState,
         STORES.printJobs,
         STORES.customers,
+        STORES.kitchenHandoffs,
       ].sort(),
     );
   });

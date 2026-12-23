@@ -12,7 +12,7 @@
  * orders store.
  */
 import { CustomerRepository, MenuRepository, SettingsRepository, SyncStateRepository, openDatabase } from '@/db';
-import { RESTAURANT_IDENTITY_KEY, identityFromProfile } from './identity';
+import { REFUND_RULE_KEY, RESTAURANT_IDENTITY_KEY, identityFromProfile } from './identity';
 import {
   serverCategoryToRecord,
   serverItemToRecord,
@@ -82,6 +82,8 @@ export async function pullMenu(
   // when the profile changed since the cursor; otherwise the stored one stands.
   const identity = identityFromProfile(response.profile);
   if (identity) await new SettingsRepository(dbName).set(RESTAURANT_IDENTITY_KEY, identity);
+
+  if (response.refund_rule !== undefined) await new SettingsRepository(dbName).set(REFUND_RULE_KEY, response.refund_rule);
 
   // Advance the cursor only after the deltas are safely applied, so a crash
   // mid-apply re-fetches rather than skipping.

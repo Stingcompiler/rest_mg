@@ -17,12 +17,14 @@ export interface TillRefund {
   reference: string;
   reason: string;
   lines: ReturnedLine[];
+  /** What was typed as the manager's code, when one was asked for. */
+  code?: string;
 }
 
 export async function recordRefund(
   shift: Shift,
   orderId: string,
-  input: TillRefund,
+  input: Omit<TillRefund, 'code'> & { approved?: boolean },
   deps: { orders: Pick<OrderRepository, 'get' | 'saveRefund'>; customers: Pick<CustomerRepository, 'adjustBalance'> },
 ): Promise<RefundRecord> {
   const record = await deps.orders.get(orderId);

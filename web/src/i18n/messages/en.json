@@ -1173,5 +1173,21 @@
   "pos.printers.waiting.two": "{count} papers waiting",
   "pos.printers.waiting.few": "{count} papers waiting",
   "pos.printers.waiting.many": "{count} papers waiting",
-  "pos.printers.waiting.other": "{count} papers waiting"
+  "pos.printers.waiting.other": "{count} papers waiting",
+  "pos.refund.code": "Manager's code",
+  "pos.refund.codeNote": "Needed because this bill gives back more than {amount}.",
+  "error.refund_code_wrong": "That code is not right",
+  "error.refund_code_locked": "Too many wrong codes. Wait 10 minutes, then try again.",
+  "manager.refunds.approved": "With the manager's code",
+  "manager.refunds.unapproved": "Without the manager's code",
+  "manager.refundRule.title": "Manager's code for refunds",
+  "manager.refundRule.off": "The cashier can give back any amount without a code.",
+  "manager.refundRule.on": "The code is asked for when a bill gives back more than {amount}.",
+  "manager.refundRule.change": "Change",
+  "manager.refundRule.limit": "Ask for the code above",
+  "manager.refundRule.code": "The code (at least 6 digits)",
+  "manager.refundRule.newCode": "A new code, or leave empty to keep the current one",
+  "manager.refundRule.note": "Tills get the code at their next sync, and it then works offline. Write zero to ask for it on every refund.",
+  "manager.refundRule.stop": "Stop asking for a code",
+  "manager.audit.action.profile.refunds": "Changed the refund code rule"
 }

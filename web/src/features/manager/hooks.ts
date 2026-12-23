@@ -66,6 +66,18 @@ export function useRefunds(query: PageQuery = {}) {
   return useQuery({ queryKey: ['refunds', query], queryFn: () => reportsApi.refunds(query), placeholderData: keepPreviousData });
 }
 
+export function useRefundRule() {
+  return useQuery({ queryKey: ['refundRule'], queryFn: reportsApi.refundRule });
+}
+
+export function useSetRefundRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: reportsApi.setRefundRule,
+    onSuccess: (rule) => client.setQueryData(['refundRule'], rule),
+  });
+}
+
 export function useOrders(query: PageQuery = {}) {
   return useQuery({
     queryKey: ['orders', query],

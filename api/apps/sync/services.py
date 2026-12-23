@@ -30,6 +30,7 @@ from django.utils import timezone
 from apps.catalog.models import AvailabilityChange, MenuItem, PriceChange
 from apps.customers.models import CustomerSettlement
 from apps.orders.models import Order, OrderLine, Payment, Refund
+from apps.orders.refunds import approval
 from apps.shifts.models import CashCount, CashMovement, Shift
 from apps.sync.serializers import RECORD_SERIALIZERS
 
@@ -487,6 +488,7 @@ def _write_refund(data: dict, device, branch=None, existing: Refund | None = Non
         lines=data["lines"],
         by_name=data["by_name"],
         shift_ref=data.get("shift_ref"),
+        approved=approval(order, data["amount_minor"], data["taken_at"], data["approved"]),
         taken_at=data["taken_at"],
         **times,
     )

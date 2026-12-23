@@ -3,7 +3,7 @@
 /** Every amount given back: which bill, how much, why, and who gave it (batch 81). */
 import { useState } from 'react';
 
-import { Numeric, Pager } from '@/components';
+import { Badge, Numeric, Pager } from '@/components';
 import { formatDate, formatTime, useI18n } from '@/i18n';
 import { pageWindow } from '@/lib/paging';
 import { useRefunds } from './hooks';
@@ -31,6 +31,9 @@ export function RefundsList() {
               row.lines.map((line) => `${i18n.int(line.qty)}× ${line.name_ar}`).join('، '),
             ].filter(Boolean).join(' — ')}
           </span>
+          {row.approved === null ? null : (
+            <Badge label={i18n.t(row.approved ? 'manager.refunds.approved' : 'manager.refunds.unapproved')} tone={row.approved ? 'success' : 'danger'} />
+          )}
           <Numeric className="whitespace-nowrap text-num-sm text-text-muted">
             {`${formatDate(new Date(row.taken_at))} ${formatTime(new Date(row.taken_at))}`}
           </Numeric>

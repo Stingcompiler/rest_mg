@@ -38,7 +38,9 @@ export type DomainErrorCode =
   | 'table_dine_in_only'
   | 'order_not_closed'
   | 'refund_exceeds'
-  | 'refund_reason_required';
+  | 'refund_reason_required'
+  | 'refund_code_wrong'
+  | 'refund_code_locked';
 
 export class DomainError extends Error {
   constructor(

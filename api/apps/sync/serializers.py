@@ -196,6 +196,8 @@ class RefundPushSerializer(serializers.Serializer):
     lines = ReturnedLineSerializer(many=True, required=False, default=list)
     by_name = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     shift_ref = serializers.UUIDField(required=False, allow_null=True)
+    # The till checked the manager's code (batch 85).
+    approved = serializers.BooleanField(required=False, default=False)
     taken_at = serializers.DateTimeField()
     created_at = serializers.DateTimeField(required=False)
     updated_at = serializers.DateTimeField(required=False)

@@ -4,6 +4,8 @@
  * stored on the device, so a receipt names the restaurant with the line down.
  */
 export const RESTAURANT_IDENTITY_KEY = 'restaurantIdentity';
+/** As the server sent it; read by features/pos/refundRule.ts. */
+export const REFUND_RULE_KEY = 'refundRule';
 
 export interface RestaurantIdentity {
   nameAr: string;

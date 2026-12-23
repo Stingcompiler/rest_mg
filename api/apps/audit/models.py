@@ -61,6 +61,7 @@ class AuditLog(models.Model):
         MATERIAL_STRUCK = "material.struck", "Stock entry struck"
 
         PROFILE_BRANDING = "profile.branding", "Landing page branding changed"
+        PROFILE_REFUNDS = "profile.refunds", "Refund rule changed"
 
     # A monotonic integer pk, unlike the UUIDs used for device-owned records.
     # The log is server-born and append-only, and an auto-increment id gives it

@@ -15,15 +15,18 @@ import { digitsOnly } from '@/lib/digits';
 import { useModalDialog } from '@/lib/useModalDialog';
 import { MAX_REFERENCE_LENGTH } from './paymentReference';
 import type { TillRefund } from './refund';
+import { needsCode, type RefundRule } from './refundRule';
 
 const REASONS = ['wrong', 'quality', 'changed'] as const;
 
 export function RefundDialog({
   record,
+  rule,
   onRefund,
   onClose,
 }: {
   record: OrderRecord;
+  rule: RefundRule | null;
   onRefund(input: TillRefund): Promise<void>;
   onClose(): void;
 }) {
@@ -40,6 +43,7 @@ export function RefundDialog({
   const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'cash');
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +51,9 @@ export function RefundDialog({
   const most = method === 'credit' ? room.credit : room.paid;
   const worth = order.refundValue(returned);
   const amount = typed ?? (worth === 0n ? '' : (worth > most ? most : worth).toString());
+
+  const alreadyBack = (record.refunds ?? []).reduce((sum, row) => sum + BigInt(row.amountMinor), 0n);
+  const asksCode = needsCode(rule, alreadyBack, BigInt(amount || '0'));
 
   const count = (lineId: string, qty: number) => {
     setBack((current) => ({ ...current, [lineId]: qty }));
@@ -58,7 +65,7 @@ export function RefundDialog({
     setError(null);
     setBusy(true);
     try {
-      await onRefund({ amountMinor: BigInt(amount || '0'), method, reference, reason, lines: returned });
+      await onRefund({ amountMinor: BigInt(amount || '0'), method, reference, reason, lines: returned, code });
       onClose();
     } catch (caught) {
       setError(
@@ -66,6 +73,7 @@ export function RefundDialog({
           ? i18n.t('pos.refund.most', { amount: i18n.money(most) })
           : i18n.t((caught instanceof DomainError ? `error.${caught.code}` : 'error.unknown') as Parameters<typeof i18n.t>[0]),
       );
+      setCode('');
       setBusy(false);
     }
   };
@@ -137,9 +145,23 @@ export function RefundDialog({
             </Button>
           ))}
         </div>
+        {asksCode ? (
+          <div className="flex flex-col gap-4">
+            <TextField
+              label={i18n.t('pos.refund.code')}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              dir="ltr"
+              value={code}
+              onChange={(event) => setCode(digitsOnly(event.target.value).slice(0, 12))}
+            />
+            <p className="text-ar-sm text-text-muted">{i18n.t('pos.refund.codeNote', { amount: i18n.money(rule!.limitMinor) })}</p>
+          </div>
+        ) : null}
         {error ? <p role="alert" className="text-ar-sm text-danger">{error}</p> : null}
         <div className="grid grid-cols-[1.4fr_1fr] gap-10">
-          <Button type="submit" variant="danger" size="lg" disabled={busy || !amount || amount === '0' || !reason.trim()}>
+          <Button type="submit" variant="danger" size="lg" disabled={busy || !amount || amount === '0' || !reason.trim() || (asksCode && !code)}>
             {i18n.t('pos.refund.confirm')}
           </Button>
           <Button variant="secondary" size="lg" onClick={onClose}>{i18n.t('common.cancel')}</Button>

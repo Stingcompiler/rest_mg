@@ -56,6 +56,14 @@ class RestaurantProfile(BaseModel):
     # Warn about a dish whose margin is under this (batch 75). Empty: only one sold
     # under its cost. The manager's own, so never in the profile's public answer.
     min_margin_percent = models.PositiveSmallIntegerField(null=True, blank=True)
+    # A refund that takes a bill past this needs the manager's code (batch 85).
+    # Empty: none does. Only the code's hash is kept, made as the till makes it
+    # (web/src/db/pin.ts), so the till can check it with the line down. Managers'
+    # and tills' only, so never in the profile's public answer.
+    refund_limit_minor = models.BigIntegerField(null=True, blank=True)
+    refund_code_hash = models.CharField(max_length=64, blank=True)
+    refund_code_salt = models.CharField(max_length=32, blank=True)
+    refund_rule_since = models.DateTimeField(null=True, blank=True)
     prices_updated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

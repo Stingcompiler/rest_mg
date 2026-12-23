@@ -1173,5 +1173,21 @@
   "pos.printers.waiting.two": "ورقتان تنتظران",
   "pos.printers.waiting.few": "{count} أوراق تنتظر",
   "pos.printers.waiting.many": "{count} ورقة تنتظر",
-  "pos.printers.waiting.other": "{count} ورقة تنتظر"
+  "pos.printers.waiting.other": "{count} ورقة تنتظر",
+  "pos.refund.code": "رمز المدير",
+  "pos.refund.codeNote": "مطلوب لأن مُرجَع هذه الفاتورة يزيد على {amount}.",
+  "error.refund_code_wrong": "الرمز غير صحيح",
+  "error.refund_code_locked": "محاولات خاطئة كثيرة. انتظر ١٠ دقائق ثم حاول.",
+  "manager.refunds.approved": "برمز المدير",
+  "manager.refunds.unapproved": "دون رمز المدير",
+  "manager.refundRule.title": "رمز المدير للإرجاع",
+  "manager.refundRule.off": "الكاشير يُرجع أي مبلغ دون رمز.",
+  "manager.refundRule.on": "يُطلب الرمز إذا زاد مُرجَع الفاتورة على {amount}.",
+  "manager.refundRule.change": "غيّر",
+  "manager.refundRule.limit": "اطلب الرمز لما يزيد على",
+  "manager.refundRule.code": "الرمز (٦ أرقام على الأقل)",
+  "manager.refundRule.newCode": "رمز جديد، أو اتركه فارغًا ليبقى الحالي",
+  "manager.refundRule.note": "يصل الرمز إلى أجهزة الكاشير عند أول مزامنة، ويعمل بعدها دون إنترنت. اكتب صفرًا ليُطلب عند كل إرجاع.",
+  "manager.refundRule.stop": "لا تطلب رمزًا",
+  "manager.audit.action.profile.refunds": "غيّر قاعدة رمز الإرجاع"
 }

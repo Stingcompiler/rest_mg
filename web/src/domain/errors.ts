@@ -33,7 +33,9 @@ export type DomainErrorCode =
   | 'movement_note_required'
   | 'movement_locked'
   | 'exceeds_balance'
-  | 'invalid_delivery_fee';
+  | 'invalid_delivery_fee'
+  | 'option_required'
+  | 'option_unavailable';
 
 export class DomainError extends Error {
   constructor(

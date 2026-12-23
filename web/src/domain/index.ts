@@ -19,6 +19,7 @@ export {
 export { OrderLine, type OrderLineSnapshot, type NewLineInput } from './OrderLine';
 export { Payment, type PaymentSnapshot, type NewPaymentInput } from './Payment';
 export { referenceKey } from './reference';
+export { hasOptions, raisedOptions, withChoice, type Choice, type MenuOption, type MenuOptions } from './options';
 export { creditRoom, withinCredit } from './credit';
 export { ROUND_STEPS, raisedPrice } from './pricing';
 export { MenuItem, type MenuItemSnapshot } from './MenuItem';

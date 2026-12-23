@@ -171,6 +171,7 @@ export class MenuRepository {
       throw new Error(`Cannot record a price change for unknown item ${change.itemId}.`);
     }
     item.priceMinor = change.newPriceMinor;
+    if (change.options) item.options = change.options;
     item.updatedAt = change.appliedAt;
     itemStore.put(item);
     tx.objectStore(STORES.priceChanges).put(change);

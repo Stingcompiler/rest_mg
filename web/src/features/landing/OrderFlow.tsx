@@ -20,6 +20,8 @@ import { TIME_ZONE, formatInteger, formatMoney, t } from '@/i18n';
 import { IconButton } from '@/components/primitives/controls';
 import { normalizeSudanPhone } from '@/lib/phone';
 import { browserStorage } from './browserStorage';
+import type { Choice } from '@/domain';
+import { orderLine, type WireOptions } from './choice';
 import { loadCart, saveCart } from './cartStore';
 import { rememberOrder } from './lastOrder';
 import { validateOrderForm, type Fulfilment, type OrderField } from './orderForm';
@@ -40,6 +42,9 @@ export interface OrderableItem {
   price_minor: string;
   image_url: string | null;
   is_available: boolean;
+  options?: WireOptions;
+  base_id?: string;
+  choice?: Choice;
 }
 
 export interface DeliveryArea {
@@ -415,7 +420,7 @@ function FormStep({
           customer_notes: draft.notes.trim(),
           payment_choice: payByTransfer ? 'transfer' : 'cash',
           ...(cart.slug ? { slug: cart.slug } : {}),
-          items: cart.lines.map((l) => ({ item_id: l.item.id, qty: l.qty })),
+          items: cart.lines.map((l) => orderLine(l.item, l.qty)),
         }),
       });
       const body = await response.json().catch(() => null);

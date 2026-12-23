@@ -9,7 +9,7 @@
 export { openDatabase } from './open';
 export { DB_NAME, SCHEMA_VERSION, STORES, SETTINGS_KEYS, SYNC_STATE_KEYS } from './schema';
 export { toMinor, fromMinor } from './money';
-export { hydrateOrder, orderToRecord, orderRecordToSnapshot } from './mappers';
+export { hydrateOrder, optionsToRecord, orderToRecord, orderRecordToSnapshot } from './mappers';
 export { hashPin, verifyPin } from './pin';
 export * from './records';
 

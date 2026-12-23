@@ -16,6 +16,7 @@ import type {
   OrderRecord,
   PaymentRecord,
   PriceChangeRecord,
+  OptionsRecord,
   SettlementRecord,
   ShiftRecord,
   SyncableType,
@@ -156,6 +157,7 @@ function priceChangeToServer(change: PriceChangeRecord) {
     new_price_minor: change.newPriceMinor,
     reason: change.reason,
     percent: change.percent,
+    ...(change.options ? { options: change.options } : {}),
     applied_at: change.appliedAt,
     created_at: change.createdAt,
     updated_at: change.updatedAt,
@@ -220,6 +222,7 @@ export interface ServerMenuItem {
   description_ar: string;
   description_en: string;
   price_minor: string;
+  options?: OptionsRecord;
   is_available: boolean;
   is_active: boolean;
   sort: number;
@@ -247,6 +250,7 @@ export function serverItemToRecord(item: ServerMenuItem, syncedAt: string): Menu
     descriptionAr: item.description_ar,
     descriptionEn: item.description_en,
     priceMinor: item.price_minor,
+    options: item.options ?? {},
     isAvailable: item.is_available,
     isActive: item.is_active,
     sort: item.sort,

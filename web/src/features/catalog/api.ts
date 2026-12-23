@@ -10,6 +10,7 @@
  * Ids are generated on the client (the project's UUID rule) so a created row is
  * named before it is saved, exactly as the cashier tablet names its records.
  */
+import type { OptionsRecord } from '@/db';
 import { request, uploadFile } from '@/lib/http';
 
 export interface Category {
@@ -28,6 +29,8 @@ export interface MenuItem {
   description_ar: string;
   description_en: string;
   price_minor: string;
+  /** Sizes and add-ons (batch 80). */
+  options?: OptionsRecord;
   is_available: boolean;
   is_active: boolean;
   is_featured: boolean;
@@ -47,6 +50,8 @@ export interface MenuItemInput {
   name_en?: string;
   description_ar?: string;
   price_minor: string;
+  /** Left out, the server keeps what the dish has. */
+  options?: OptionsRecord;
   is_available: boolean;
   is_featured: boolean;
   sort?: number;

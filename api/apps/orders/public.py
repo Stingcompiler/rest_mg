@@ -37,6 +37,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import MenuItem
+from apps.catalog.options import OptionUnavailable, with_choice
 from apps.core.scoping import in_branch_or_shared
 from apps.orders.models import Order, OrderLine
 from apps.orders.numbers import next_online_number
@@ -50,6 +51,9 @@ MAX_LINES = 50
 class _LineInput(serializers.Serializer):
     item_id = serializers.UUIDField()
     qty = serializers.IntegerField(min_value=1, max_value=99)
+    # What was chosen of the dish, by name (batch 80); the price is worked out here.
+    size = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    addons = serializers.ListField(child=serializers.CharField(max_length=40), max_length=20, required=False, default=list)
 
 
 class PublicOrderSerializer(serializers.Serializer):
@@ -232,15 +236,28 @@ class PublicOrderView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
             qty = line["qty"]
-            line_total = item.price_minor * qty
+            try:
+                name_ar, unit_price = with_choice(item, line["size"], line["addons"])
+            except OptionUnavailable:
+                return Response(
+                    {
+                        "error": {
+                            "code": "option_unavailable",
+                            "message": "A size is missing, or an option is no longer offered.",
+                            "detail": {"item_id": str(line["item_id"])},
+                        }
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+            line_total = unit_price * qty
             subtotal += line_total
             lines.append(
                 {
                     "item": item,
                     "qty": qty,
-                    "unit_price_minor": item.price_minor,
+                    "unit_price_minor": unit_price,
                     "line_total_minor": line_total,
-                    "name_ar": item.name_ar,
+                    "name_ar": name_ar,
                     "name_en": item.name_en,
                 }
             )

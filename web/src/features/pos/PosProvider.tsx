@@ -27,6 +27,7 @@ import {
   shiftRepository,
   customerRepository,
   type KitchenHandoffRecord,
+  optionsToRecord,
 } from '@/db';
 import { keepStorage } from '@/lib/keepStorage';
 import { runSync, startSyncPump, type SyncResult } from '@/sync';
@@ -43,6 +44,7 @@ import {
   type NewCashMovement,
   type Money,
   type OrderType,
+  type Choice,
 } from '@/domain';
 import {
   KITCHEN_PAPER_KEY,
@@ -135,7 +137,7 @@ interface PosContextValue {
   newCart(): Promise<void>;
   switchCart(orderId: string): void;
   parkActive(): void;
-  addItem(itemId: string): void;
+  addItem(itemId: string, choice?: Choice): void;
   /**
    * Step a line's quantity. Below one, a line the kitchen never saw is removed;
    * a line the kitchen has stays at one and must be voided with a reason.
@@ -484,19 +486,22 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   }, [bump, persistOrder]);
 
   const addItem = useCallback(
-    (itemId: string) => {
+    (itemId: string, choice?: Choice) => {
       const item = itemByIdRef.current.get(itemId);
       if (!item || !item.isAvailable()) return;
+      const chosen = item.toLine(1, '', choice).toSnapshot();
       void ensureActiveOrder().then((order) => {
         // Tapping the same item again bumps the existing line rather than adding
         // a second — the design shows one line with a quantity, not duplicates.
         const existing = order
           .toSnapshot()
-          .lines.find((line) => !line.isVoid && line.itemId === itemId && line.modifiersText === '');
+          .lines.find((line) => !line.isVoid && line.itemId === itemId && line.modifiersText === '' &&
+            // Another size is another line; a plain dish keeps the price it was rung up at.
+            (!choice || (line.nameAr === chosen.nameAr && line.unitPriceMinor === chosen.unitPriceMinor)));
         if (existing) {
           order.changeQty(existing.id, existing.qty + 1);
         } else {
-          order.addLine(item.toLine(1).toSnapshot());
+          order.addLine(chosen);
         }
         persistOrder(order);
         bump();
@@ -760,8 +765,10 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       for (const item of category.items) {
         const previous = item.priceMinor;
+        const before = item.options ? JSON.stringify(optionsToRecord(item.options)) : '';
         item.raisePrice(percent, step);
-        if (item.priceMinor === previous) continue;
+        const options = item.options ? optionsToRecord(item.options) : undefined;
+        if (item.priceMinor === previous && (!options || JSON.stringify(options) === before)) continue;
         await menuRepository.recordPriceEdit({
           id: newId(),
           itemId: item.id,
@@ -769,6 +776,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
           newPriceMinor: fromMinor(item.priceMinor),
           reason: 'bulk_percent',
           percent: String(percent),
+          ...(options ? { options } : {}),
           appliedAt: now,
           createdAt: now,
           updatedAt: now,

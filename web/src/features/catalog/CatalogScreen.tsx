@@ -38,6 +38,7 @@ import {
 } from './hooks';
 import type { Category, MenuItem } from './api';
 import { BulkPriceDialog } from './BulkPriceDialog';
+import { OptionsEditor, draftOptions, readDraft } from './OptionsEditor';
 import { describeError } from '@/lib/describeError';
 
 export function CatalogScreen() {
@@ -320,6 +321,7 @@ function ItemEditor({
   const [descAr, setDescAr] = useState(item?.description_ar ?? '');
   const [categoryId, setCategoryId] = useState(item?.category_id ?? defaultCategoryId ?? '');
   const [price, setPrice] = useState(item ? fromMinor(BigInt(item.price_minor)) : '');
+  const [options, setOptions] = useState(() => draftOptions(item?.options));
   const [available, setAvailable] = useState(item?.is_available ?? true);
   const [featured, setFeatured] = useState(item?.is_featured ?? false);
   const [file, setFile] = useState<File | null>(null);
@@ -353,8 +355,14 @@ function ItemEditor({
       setError(i18n.t('catalog.requiredFields'));
       return;
     }
+    const written = readDraft(options);
+    if (!written) {
+      setError(i18n.t('options.invalid'));
+      return;
+    }
     const body = {
       category_id: categoryId,
+      options: written,
       name_ar: nameAr.trim(),
       name_en: nameEn.trim(),
       description_ar: descAr.trim(),
@@ -428,6 +436,7 @@ function ItemEditor({
             className="text-end"
           />
         </div>
+        <OptionsEditor draft={options} onChange={setOptions} />
         <div className="flex gap-20">
           <label className="flex items-center gap-8 text-ar-base">
             <Toggle checked={available} onChange={() => setAvailable((v) => !v)} label={i18n.t('catalog.available')} />

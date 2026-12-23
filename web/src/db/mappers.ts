@@ -16,6 +16,8 @@ import { fromMinor, toMinor } from './money';
 import type {
   CashCountRecord,
   MenuItemRecord,
+  OptionRecord,
+  OptionsRecord,
   OrderLineRecord,
   OrderRecord,
   PaymentRecord,
@@ -28,6 +30,8 @@ import {
   Shift,
   type CashCountSnapshot,
   type MenuItemSnapshot,
+  type MenuOption,
+  type MenuOptions,
   type OrderLineSnapshot,
   type OrderSnapshot,
   type PaymentSnapshot,
@@ -49,7 +53,18 @@ export function menuItemRecordToSnapshot(record: MenuItemRecord): MenuItemSnapsh
     priceMinor: toMinor(record.priceMinor),
     isAvailable: record.isAvailable,
     isActive: record.isActive,
+    ...(record.options ? { options: optionsFromRecord(record.options) } : {}),
   };
+}
+
+export function optionsFromRecord(record: OptionsRecord): MenuOptions {
+  const read = (rows: OptionRecord[] = []) => rows.map((row) => ({ nameAr: row.name_ar, extraMinor: toMinor(row.extra_minor) }));
+  return { sizes: read(record.sizes), addons: read(record.addons) };
+}
+
+export function optionsToRecord(options: MenuOptions): OptionsRecord {
+  const write = (rows: MenuOption[]) => rows.map((row) => ({ name_ar: row.nameAr, extra_minor: fromMinor(row.extraMinor) }));
+  return { sizes: write(options.sizes), addons: write(options.addons) };
 }
 
 export function hydrateMenuItem(record: MenuItemRecord): MenuItem {

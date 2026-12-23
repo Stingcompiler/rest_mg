@@ -105,6 +105,16 @@ export interface CategoryRecord {
   syncedAt: IsoTimestamp | null;
 }
 
+export interface OptionRecord {
+  name_ar: string;
+  extra_minor: MoneyString;
+}
+
+export interface OptionsRecord {
+  sizes?: OptionRecord[];
+  addons?: OptionRecord[];
+}
+
 export interface MenuItemRecord {
   id: string;
   categoryId: string;
@@ -113,6 +123,8 @@ export interface MenuItemRecord {
   descriptionAr: string;
   descriptionEn: string;
   priceMinor: MoneyString;
+  /** As the server sends them (batch 80); absent on rows saved before. */
+  options?: OptionsRecord;
   isAvailable: boolean;
   isActive: boolean;
   sort: number;
@@ -127,6 +139,8 @@ export interface PriceChangeRecord {
   newPriceMinor: MoneyString;
   reason: 'manual' | 'bulk_percent' | 'sync';
   percent: string | null;
+  /** The dish's options after a raise that moved them. */
+  options?: OptionsRecord;
   appliedAt: IsoTimestamp;
   createdAt: IsoTimestamp;
   updatedAt: IsoTimestamp;

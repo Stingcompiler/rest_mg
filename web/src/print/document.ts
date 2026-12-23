@@ -74,6 +74,11 @@ export interface PrintContext {
     paymentMethod: Record<string, string>;
     openingFloat?: string;
     refunded?: string;
+    /** For the paper of one payment on a bill (batch 87). */
+    paymentReceipt?: string;
+    billTotal?: string;
+    billLeft?: string;
+    reference?: string;
     /** Names of the drawer's movements, by kind (batch 74). */
     movement?: Record<string, string>;
   };
@@ -260,6 +265,54 @@ export function buildReceipt(order: Order, ctx: PrintContext): PrintDocument {
   return { width: ctx.width ?? 48, dir: ctx.dir, codepage: ctx.codepage, blocks };
 }
 
+
+/**
+ * One payment on a bill several people pay (batch 87): what this person ate, what
+ * they paid, and what the table still owed after it. Not a second bill: it names
+ * the bill's number and total, so the papers of one table read as one sale.
+ */
+export function buildPaymentReceipt(order: Order, paymentId: string, ctx: PrintContext): PrintDocument {
+  const { number, lines, payments } = order.toSnapshot();
+  const at = payments.findIndex((row) => row.id === paymentId);
+  const payment = payments[at];
+  if (!payment) throw new Error(`No payment ${paymentId} on this bill.`);
+  const left = order.total() - payments.slice(0, at + 1).reduce((sum, row) => sum + row.amountMinor, 0n);
+
+  const dishes = (payment.covers ?? []).flatMap(({ lineId, qty }) => {
+    const line = lines.find((row) => row.id === lineId);
+    return line ? [{ name: `${ctx.formatQty(qty)}× ${line.nameAr}`, value: line.unitPriceMinor * BigInt(qty) }] : [];
+  });
+  // With a discount, or a share paid in two ways, the prices are not what was
+  // paid here, and a paper whose lines do not add up starts an argument.
+  const addsUp = dishes.reduce((sum, dish) => sum + dish.value, 0n) === payment.amountMinor;
+
+  const blocks: PrintBlock[] = [
+    { kind: 'text', text: ctx.labels.restaurantName, align: 'center', bold: true, size: 2 },
+    { kind: 'text', text: ctx.labels.paymentReceipt ?? '', align: 'center' },
+    { kind: 'divider' },
+    { kind: 'row', primary: ctx.labels.order, secondary: number },
+    { kind: 'row', primary: orderTypeLabel(order, ctx), secondary: printedAt(ctx) },
+    ...(order.tableName ? [{ kind: 'row', primary: ctx.labels.table, secondary: order.tableName } as PrintBlock] : []),
+    { kind: 'divider' },
+    ...dishes.map((dish): PrintBlock =>
+      addsUp ? { kind: 'row', primary: dish.name, secondary: ctx.formatMoney(dish.value) } : { kind: 'text', text: dish.name },
+    ),
+    ...(dishes.length > 0 ? [{ kind: 'divider' } as PrintBlock] : []),
+    { kind: 'row', primary: ctx.labels.paymentMethod[payment.method] ?? payment.method, secondary: ctx.formatMoney(payment.amountMinor), bold: true },
+  ];
+  if (payment.reference) blocks.push({ kind: 'row', primary: ctx.labels.reference ?? '', secondary: payment.reference });
+  if (payment.changeMinor > 0n) blocks.push({ kind: 'row', primary: ctx.labels.change, secondary: ctx.formatMoney(payment.changeMinor) });
+  blocks.push(
+    { kind: 'divider' },
+    { kind: 'row', primary: ctx.labels.billTotal ?? '', secondary: ctx.formatMoney(order.total()) },
+    { kind: 'row', primary: ctx.labels.billLeft ?? '', secondary: ctx.formatMoney(left) },
+    { kind: 'divider' },
+    { kind: 'text', text: ctx.labels.thanks, align: 'center' },
+  );
+  if (ctx.labels.poweredBy) blocks.push({ kind: 'text', text: ctx.labels.poweredBy, align: 'center' });
+  blocks.push({ kind: 'cut' });
+  return { width: ctx.width ?? 48, dir: ctx.dir, codepage: ctx.codepage, blocks };
+}
 
 /**
  * The shift's closing report — the Z-report a cashier hands over with the till.

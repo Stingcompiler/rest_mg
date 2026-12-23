@@ -9,6 +9,7 @@
 import type { KitchenSend, Order, Shift } from '@/domain';
 import {
   buildKitchenTicket,
+  buildPaymentReceipt,
   buildReceipt,
   buildShiftReport,
   renderDocument,
@@ -31,6 +32,7 @@ export {
   buildShiftReport,
   buildTestPage,
   type PrintContext,
+  buildPaymentReceipt,
 } from './document';
 export { EscPosBuilder, utf8Encoder } from './escpos';
 export { buildPrintContext, setRestaurantIdentity } from './context';
@@ -150,6 +152,12 @@ export { KITCHEN_PAPER, KITCHEN_PAPER_KEY, autoPrints, readKitchenPaper, type Ki
  */
 export function printReceiptToPaper(order: Order, ctx: PrintContext, title?: string): boolean {
   const doc = buildReceipt(order, ctx);
+  return printHere(order.id, 'receipt', [doc], () => printDocumentInBrowser(doc, title));
+}
+
+/** One person's payment on paper, before the bill is closed or after. */
+export function printPaymentToPaper(order: Order, paymentId: string, ctx: PrintContext, title?: string): boolean {
+  const doc = buildPaymentReceipt(order, paymentId, ctx);
   return printHere(order.id, 'receipt', [doc], () => printDocumentInBrowser(doc, title));
 }
 

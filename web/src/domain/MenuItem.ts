@@ -10,6 +10,7 @@
 import { assert } from './errors';
 import { newId } from './ids';
 import type { Money } from './money';
+import { hasOptions, raisedOptions, withChoice, type Choice, type MenuOptions } from './options';
 import { raisedPrice } from './pricing';
 import { OrderLine, type NewLineInput } from './OrderLine';
 
@@ -23,6 +24,8 @@ export interface MenuItemSnapshot {
   priceMinor: Money;
   isAvailable: boolean;
   isActive: boolean;
+  /** Sizes and add-ons; absent when the dish comes one way (batch 80). */
+  options?: MenuOptions;
 }
 
 export class MenuItem {
@@ -38,6 +41,10 @@ export class MenuItem {
 
   get priceMinor(): Money {
     return this.state.priceMinor;
+  }
+
+  get options(): MenuOptions | undefined {
+    return hasOptions(this.state.options) ? this.state.options : undefined;
   }
 
   isAvailable(): boolean {
@@ -61,8 +68,9 @@ export class MenuItem {
     return previous;
   }
 
-  /** Raise (or lower) by a percentage, rounded to a multiple of `step`. */
+  /** Raise (or lower) by a percentage, rounded to a multiple of `step`; the options move too. */
   raisePrice(percent: number, step: bigint = 1n): Money {
+    if (this.state.options) this.state.options = raisedOptions(this.state.options, percent, step);
     return this.setPrice(raisedPrice(this.state.priceMinor, percent, step));
   }
 
@@ -70,13 +78,14 @@ export class MenuItem {
    * Snapshot this item onto a new order line. The line copies the name and price
    * as they are now; nothing here can reach back into it afterwards.
    */
-  toLine(qty: number, modifiersText = ''): OrderLine {
+  toLine(qty: number, modifiersText = '', choice: Choice = { size: null, addons: [] }): OrderLine {
+    const chosen = withChoice(this.state, this.state.options ?? { sizes: [], addons: [] }, choice);
     const input: NewLineInput = {
       id: newId(),
       itemId: this.state.id,
-      nameAr: this.state.nameAr,
+      nameAr: chosen.nameAr,
       nameEn: this.state.nameEn,
-      unitPriceMinor: this.state.priceMinor,
+      unitPriceMinor: chosen.priceMinor,
       qty,
       modifiersText,
     };

@@ -47,11 +47,12 @@ import {
 import { useModalDialog } from '@/lib/useModalDialog';
 import { formatTime, useI18n } from '@/i18n';
 import { getPrintService } from '@/print';
-import { DomainError, type OrderType } from '@/domain';
+import { DomainError, type MenuItem, type OrderType } from '@/domain';
 import { takeFlash } from '@/lib/flash';
 import { KitchenHandoffBanner, KitchenPaperDialog } from './KitchenHandoffBanner';
 import { OpeningFloatDialog } from './OpeningFloatDialog';
 import { DeliveryFeeDialog } from './DeliveryFeeDialog';
+import { OptionsDialog } from '@/features/catalog/OptionsDialog';
 import { usePos } from './PosProvider';
 import { PosRail } from './PosRail';
 import { focusSearch, useShortcuts } from './useShortcuts';
@@ -81,6 +82,8 @@ export function OrderEntryScreen() {
   const liveLines = orderSnapshot?.lines.filter((line) => !line.isVoid) ?? [];
   const hasLines = liveLines.length > 0;
   const [discountOpen, setDiscountOpen] = useState(false);
+  // The dish whose size or add-ons are being asked for (batch 80).
+  const [choosing, setChoosing] = useState<MenuItem | null>(null);
   const [feeOpen, setFeeOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [paperOpen, setPaperOpen] = useState(false);
@@ -402,7 +405,7 @@ export function OrderEntryScreen() {
                       available={item.isAvailable()}
                       flag={item.isAvailable() ? undefined : i18n.t('pos.menu.unavailable')}
                       inCart={inCart > 0 ? i18n.int(inCart) : undefined}
-                      onClick={() => pos.addItem(item.id)}
+                      onClick={() => (item.options ? setChoosing(item) : pos.addItem(item.id))}
                     />
                   );
                 })}
@@ -455,6 +458,21 @@ export function OrderEntryScreen() {
           lines={liveLines.map((line) => ({ id: line.id, name: line.nameAr, note: line.modifiersText }))}
           onSave={pos.noteLine}
           onClose={() => setNoteOpen(false)}
+        />
+      ) : null}
+
+      {choosing?.options ? (
+        <OptionsDialog
+          name={choosing.toSnapshot().nameAr}
+          priceMinor={choosing.priceMinor}
+          options={choosing.options}
+          money={i18n.money}
+          text={{ size: i18n.t('options.size'), addons: i18n.t('options.addons'), add: i18n.t('options.add'), close: i18n.t('common.back') }}
+          onChoose={(choice) => {
+            pos.addItem(choosing.id, choice);
+            setChoosing(null);
+          }}
+          onClose={() => setChoosing(null)}
         />
       ) : null}
 

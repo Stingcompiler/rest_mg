@@ -475,7 +475,8 @@ def _write_price_change(data: dict, device, branch=None, existing: PriceChange |
     # Last writer wins: a stale edit is recorded but does not move the price back.
     if item.updated_at is None or change.applied_at >= item.updated_at:
         item.price_minor = change.new_price_minor
+        item.options = data.get("options", item.options)
         item.updated_at = change.applied_at
-        item.save(update_fields=["price_minor", "updated_at", "server_updated_at"])
+        item.save(update_fields=["price_minor", "options", "updated_at", "server_updated_at"])
 
     return change

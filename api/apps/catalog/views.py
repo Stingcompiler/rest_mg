@@ -19,6 +19,7 @@ from apps.accounts.permissions import IsCatalogEditor
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.catalog.models import Category, MenuItem, PriceChange
+from apps.catalog.options import described, raised_options
 from apps.catalog.pricing import ROUND_STEPS, raised_price
 from apps.catalog.serializers import CategorySerializer, MenuItemSerializer
 from apps.core.scoping import can_change, not_found, shared_record, visible
@@ -161,6 +162,7 @@ class MenuItemViewSet(viewsets.ViewSet):
             description_ar=data.get("description_ar", ""),
             description_en=data.get("description_en", ""),
             price_minor=data["price_minor"],
+            options=data.get("options", {}),
             is_available=data.get("is_available", True),
             is_active=data.get("is_active", True),
             is_featured=data.get("is_featured", False),
@@ -194,6 +196,7 @@ class MenuItemViewSet(viewsets.ViewSet):
         before = {
             "name_ar": item.name_ar,
             "price_minor": str(item.price_minor),
+            "options": described(item.options),
             "is_available": item.is_available,
             "is_featured": item.is_featured,
         }
@@ -209,6 +212,7 @@ class MenuItemViewSet(viewsets.ViewSet):
         item.description_ar = data.get("description_ar", "")
         item.description_en = data.get("description_en", "")
         item.price_minor = data["price_minor"]
+        item.options = data.get("options", item.options)
         item.is_available = data.get("is_available", item.is_available)
         item.is_active = data.get("is_active", item.is_active)
         item.is_featured = data.get("is_featured", item.is_featured)
@@ -233,6 +237,7 @@ class MenuItemViewSet(viewsets.ViewSet):
         after = {
             "name_ar": item.name_ar,
             "price_minor": str(item.price_minor),
+            "options": described(item.options),
             "is_available": item.is_available,
             "is_featured": item.is_featured,
         }
@@ -337,11 +342,12 @@ class MenuItemViewSet(viewsets.ViewSet):
             for item in items:
                 old_price = item.price_minor
                 new_price = raised_price(old_price, percent, round_to)
-                if new_price == old_price:
+                new_options = raised_options(item.options, percent, round_to)
+                if new_price == old_price and new_options == item.options:
                     continue
-                item.price_minor = new_price
+                item.price_minor, item.options = new_price, new_options
                 item.updated_at = now
-                item.save(update_fields=["price_minor", "updated_at", "server_updated_at"])
+                item.save(update_fields=["price_minor", "options", "updated_at", "server_updated_at"])
                 PriceChange.objects.create(
                     id=uuid.uuid4(),
                     branch=item.branch,

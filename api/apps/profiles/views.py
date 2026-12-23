@@ -215,6 +215,7 @@ class PublicLandingView(APIView):
                 "name_en": item.name_en,
                 "description_ar": item.description_ar,
                 "price_minor": str(item.price_minor),
+                "options": item.options,
                 "is_available": item.is_available,
                 "is_featured": item.is_featured,
                 "image_url": image_url,

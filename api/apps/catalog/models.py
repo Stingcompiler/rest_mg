@@ -39,6 +39,8 @@ class MenuItem(BaseModel):
     # it never travels to a till or the public page.
     cost_minor = models.BigIntegerField(null=True, blank=True)
     cost_updated_at = models.DateTimeField(null=True, blank=True)
+    # Sizes and add-ons, each with what it adds to the price (batch 80, options.py).
+    options = models.JSONField(default=dict, blank=True)
     is_available = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
     # A featured item — the "الأكثر طلبًا / المميّزة" shelf on the landing page.

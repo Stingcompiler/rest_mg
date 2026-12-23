@@ -38,6 +38,9 @@ import { useModalDialog } from '@/lib/useModalDialog';
 import { browserStorage } from './browserStorage';
 import { orderingClosedKey, phoneHref, whatsappHref, type Contact } from './contact';
 import { forgetOrder, recallOrder, type PlacedOrder } from './lastOrder';
+import { hasOptions } from '@/domain';
+import { OptionsDialog } from '@/features/catalog/OptionsDialog';
+import { chosen, readOptions, type WireOptions } from './choice';
 import { CartProvider, ORDER_PLACED_EVENT, QtyPill, useCart, type DeliveryArea } from './OrderFlow';
 import { activeSection, readingLine } from './menuSpy';
 import { pageLoadFailure, type PageLoadFailure } from './pageLoad';
@@ -55,6 +58,7 @@ interface LandingItem {
   name_ar: string;
   description_ar: string;
   price_minor: string;
+  options?: WireOptions;
   is_available: boolean;
   is_featured: boolean;
   image_url: string | null;
@@ -699,9 +703,10 @@ function DishPhoto({ item, className }: { item: LandingItem; className?: string 
 }
 
 /** A price, in gold, with its currency: "١٧٬٢٥٠" alone left the visitor to guess. */
-function Price({ minor, size = 'md' }: { minor: string; size?: 'md' | 'lg' }) {
+function Price({ minor, from = false, size = 'md' }: { minor: string; from?: boolean; size?: 'md' | 'lg' }) {
   return (
     <span className="flex-none">
+      {from ? <span className="text-ar-xs text-text-muted">{label('options.from')} </span> : null}
       <span className={`numeric font-semibold text-gold ${size === 'lg' ? 'text-num-lg' : 'text-num-md'}`}>
         {money(minor)}
       </span>{' '}
@@ -718,6 +723,44 @@ function SoldOut() {
   );
 }
 
+/** A dish with sizes or add-ons: "+" always asks which, and says how many are in the cart (batch 80). */
+function ChooseControl({ item }: { item: LandingItem }) {
+  const cart = useCart();
+  const [asking, setAsking] = useState(false);
+  const qty = cart.lines.reduce((sum, line) => (line.item.base_id === item.id ? sum + line.qty : sum), 0);
+  return (
+    <span className="flex items-center gap-8">
+      {qty > 0 ? <span className="numeric text-num-base font-semibold text-accent">{int(qty)}</span> : null}
+      <IconButton
+        variant="solid"
+        label={label('landing.addItem', { name: item.name_ar })}
+        onClick={() => setAsking(true)}
+        disabled={!item.is_available}
+        shape="circle"
+      >
+        <Plus size={20} />
+      </IconButton>
+      {asking
+        ? createPortal(
+            <OptionsDialog
+              name={item.name_ar}
+              priceMinor={BigInt(item.price_minor)}
+              options={readOptions(item.options)}
+              money={(minor) => money(minor.toString())}
+              text={{ size: label('options.size'), addons: label('options.addons'), add: label('options.add'), close: label('landing.confirm.close') }}
+              onChoose={(choice) => {
+                cart.add(chosen(item, choice));
+                setAsking(false);
+              }}
+              onClose={() => setAsking(false)}
+            />,
+            document.body,
+          )
+        : null}
+    </span>
+  );
+}
+
 /**
  * A round "+" that turns into a counter in place once the dish is in the cart,
  * as delivery apps do. "أضف" spanned the card, never said how many were added,
@@ -725,6 +768,7 @@ function SoldOut() {
  */
 function AddControl({ item }: { item: LandingItem }) {
   const cart = useCart();
+  if (hasOptions(readOptions(item.options))) return <ChooseControl item={item} />;
   const qty = cart.lines.find((line) => line.item.id === item.id)?.qty ?? 0;
   if (qty === 0) {
     return (
@@ -770,7 +814,7 @@ function ItemCard({ item }: { item: LandingItem }) {
           </h4>
           {item.is_available ? null : <SoldOut />}
           <span aria-hidden="true" className="flex-1 border-b border-dotted border-line-strong" />
-          <Price minor={item.price_minor} />
+          <Price minor={item.price_minor} from={Boolean(item.options?.sizes?.length)} />
         </div>
         <div className="flex items-start justify-between gap-12">
           {item.description_ar ? (
@@ -822,7 +866,7 @@ function DishDetails({ item, onClose }: { item: LandingItem; onClose: () => void
           {item.is_available ? null : <SoldOut />}
           {item.description_ar ? <p className="text-ar-base text-text-muted">{item.description_ar}</p> : null}
           <div className="flex items-center justify-between gap-12 pt-8">
-            <Price minor={item.price_minor} size="lg" />
+            <Price minor={item.price_minor} from={Boolean(item.options?.sizes?.length)} size="lg" />
             {cart.ordering ? <AddControl item={item} /> : null}
           </div>
         </div>
@@ -923,7 +967,7 @@ function FeaturedCard({ item }: { item: LandingItem }) {
           <p className="line-clamp-1 text-ar-sm text-text-muted">{item.description_ar}</p>
         ) : null}
         <div className="mt-auto flex items-center justify-between gap-8 pt-4">
-          <Price minor={item.price_minor} size="lg" />
+          <Price minor={item.price_minor} from={Boolean(item.options?.sizes?.length)} size="lg" />
           <div className="relative z-10">{cart.ordering ? <AddControl item={item} /> : null}</div>
         </div>
       </div>

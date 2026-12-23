@@ -60,6 +60,13 @@ describe('canCollect', () => {
 });
 
 describe('collectableRecord', () => {
+  it('carries the delivery fee, so the till asks for what the customer was told (batch 76)', () => {
+    const record = collectableRecord(aDelivery({ delivery_fee_minor: '3000', total_minor: '32000' }), {
+      shiftRef: null, cashierId: null, cashierName: '',
+    });
+    expect([record.subtotalMinor, record.deliveryFeeMinor, record.totalMinor]).toEqual(['29000', '3000', '32000']);
+  });
+
   it('copies what the customer ordered, at the prices they were given', () => {
     const record = collectableRecord(aDelivery(), { shiftRef: 'shift-1', cashierId: null, cashierName: 'سمية' });
     expect(record.id).toBe('3f0e8a2c-6b7d-4c1e-9a55-0f1d2c3b4a59');

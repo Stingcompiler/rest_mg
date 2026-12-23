@@ -14,6 +14,7 @@
 import { assert } from './errors';
 import { newId } from './ids';
 import { maxMoney, type Money } from './money';
+import type { ReturnedLine } from './refund';
 import type { PaymentMethod } from './types';
 
 export interface PaymentSnapshot {
@@ -26,6 +27,10 @@ export interface PaymentSnapshot {
   customerId: string | null;
   /** Taken on the customer's word: the money was not seen in the account (batch 73). */
   unconfirmed?: boolean;
+  /** The dishes this pays for, when people pay separately (batch 83). */
+  covers?: ReturnedLine[];
+  /** Its change went back when it was taken, with others still to pay (batch 83). */
+  changeGiven?: boolean;
   takenAt: string;
 }
 
@@ -37,6 +42,8 @@ export interface NewPaymentInput {
   reference?: string;
   customerId?: string | null;
   unconfirmed?: boolean;
+  covers?: ReturnedLine[];
+  changeGiven?: boolean;
   takenAt?: string;
 }
 
@@ -59,6 +66,8 @@ export class Payment {
       reference: input.reference ?? '',
       customerId: input.customerId ?? null,
       unconfirmed: input.unconfirmed ?? false,
+      ...(input.covers?.length ? { covers: input.covers } : {}),
+      ...(input.changeGiven ? { changeGiven: true } : {}),
       takenAt: input.takenAt ?? new Date().toISOString(),
     });
     payment.assertValid();
@@ -83,6 +92,14 @@ export class Payment {
 
   get changeMinor(): Money {
     return this.state.changeMinor;
+  }
+
+  get covers(): ReturnedLine[] {
+    return this.state.covers ?? [];
+  }
+
+  get changeGiven(): boolean {
+    return this.state.changeGiven ?? false;
   }
 
   requiresReference(): boolean {

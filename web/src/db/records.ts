@@ -58,6 +58,9 @@ export interface PaymentRecord {
   customerId: string | null;
   /** Absent on payments taken before batch 73. */
   unconfirmed?: boolean;
+  /** Dishes paid for by name (batch 83). Kept on this device; the server needs only the money. */
+  covers?: { lineId: string; qty: number }[];
+  changeGiven?: boolean;
   takenAt: IsoTimestamp;
 }
 

@@ -233,12 +233,9 @@ export function OrderEntryScreen() {
       {order && hasLines ? (
         <div className="flex flex-none flex-col gap-12 border-t border-line bg-surface-2 p-14">
           <CartActionBar>
-            {/* Discount was wired to nothing, though the entity has supported
-                it all along. The other two have no entity behind them at all,
-                so they say so rather than swallowing the press. */}
             <CartAction label={i18n.t('pos.actions.discount')} shortcut="F6" onClick={() => setDiscountOpen(true)} />
             <CartAction label={i18n.t('pos.actions.note')} shortcut="F7" onClick={() => setNoteOpen(true)} />
-            <CartAction label={i18n.t('pos.actions.split')} disabled hint={i18n.t('pos.actions.soon')} />
+            <CartAction label={i18n.t('pos.actions.split')} onClick={() => router.push('/pos/payment?split=1')} />
             <CartAction label={i18n.t('pos.actions.hold')} shortcut="F8" onClick={pos.parkActive} />
           </CartActionBar>
           <TotalsBlock

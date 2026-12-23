@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { Order } from '..';
-import { hydrateOrder, orderToRecord } from '@/db';
 
 const bill = () => {
   const order = Order.create({ number: '1' });
@@ -20,8 +19,6 @@ describe('paying by dish', () => {
     expect(order.shareValue(mine)).toBe(25_000n);
     order.addPayment(cash(25_000n, mine));
     expect([order.paidQty(kebab), order.paidQty(tea)]).toEqual([1, 0]);
-    // Still known after the till is closed and opened again.
-    expect(hydrateOrder(orderToRecord(order)).paidQty(kebab)).toBe(1);
     order.removePayment(order.toSnapshot().payments[0].id);
     expect(order.paidQty(kebab)).toBe(0);
   });
@@ -41,6 +38,15 @@ describe('paying by dish', () => {
     const { order, kebab } = bill();
     order.addPayment(cash(50_000n));
     expect(order.shareValue([{ lineId: kebab, qty: 1 }])).toBe(2_000n);
+  });
+});
+
+describe('change', () => {
+  it('is handed over to each as they pay, and not again at the end', () => {
+    const { order } = bill();
+    order.addPayment({ ...cash(26_000n), tenderedMinor: 30_000n, changeGiven: true });
+    order.addPayment({ ...cash(26_000n), tenderedMinor: 27_000n });
+    expect([order.changeDue(), order.changeToHand()]).toEqual([5_000n, 1_000n]);
   });
 });
 

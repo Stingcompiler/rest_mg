@@ -32,12 +32,12 @@ describe('paying cash (U5, U6)', () => {
     expect(payment).toMatch(/const payCash = \(tendered: bigint\)/);
     expect(payment).toMatch(/tenderedMinor: tendered/);
     expect(payment).toMatch(/<QuickCashButton[\s\S]{0,200}onClick=\{\(\) => payCash\(amount\)\}/);
-    expect(payment).toMatch(/label=\{i18n\.t\('pos\.payment\.exactCash'\)\} onClick=\{\(\) => payCash\(due\)\}/);
+    expect(payment).toMatch(/label=\{i18n\.t\('pos\.payment\.exactCash'\)\} onClick=\{\(\) => payCash\(owed\)\}/);
     expect(payment).toMatch(/i18n\.t\('pos\.payment\.quickCash'\)/);
   });
 
   it('says the change is due, not "partial", when more is typed than is owed', () => {
-    expect(payment).toMatch(/enteredMinor >= due\s*\?\s*i18n\.t\('pos\.payment\.changePreview'/);
+    expect(payment).toMatch(/enteredMinor >= owed\s*\?\s*i18n\.t\('pos\.payment\.changePreview'/);
   });
 
   it('names the summary once: what is owed, or the change, never both with a zero', () => {

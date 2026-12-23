@@ -22,7 +22,6 @@ export type DomainErrorCode =
   | 'shift_variance_needs_reason'
   | 'shift_already_closed'
   | 'cart_not_found'
-  | 'nothing_to_split'
   | 'line_note_after_send'
   | 'line_note_too_long'
   | 'nothing_to_send'

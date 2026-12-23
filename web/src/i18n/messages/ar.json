@@ -335,7 +335,6 @@
   "error.shift_variance_needs_reason": "فرق النقد يحتاج سببًا",
   "error.shift_already_closed": "الوردية مغلقة بالفعل",
   "error.cart_not_found": "السلة غير موجودة",
-  "error.nothing_to_split": "لا يوجد ما يمكن تقسيمه",
   "error.unknown": "تعذّر إتمام العملية",
   "pos.payment.added": "سُجّلت دفعة {method} بمبلغ {amount}",
   "pos.payment.settled": "اكتمل السداد — يمكنك إغلاق الفاتورة",
@@ -509,7 +508,6 @@
   "pos.discount.amount": "قيمة الخصم",
   "pos.discount.apply": "تطبيق الخصم",
   "pos.discount.clear": "إزالة الخصم",
-  "pos.actions.soon": "غير متاح بعد",
   "pos.cart.nothingToSend": "أضف صنفًا أولًا",
   "pos.shift.closing": "جارٍ الإغلاق…",
   "pos.shift.alreadyClosed": "أُغلقت هذه الوردية بالفعل.",
@@ -1141,5 +1139,16 @@
   "manager.tables.count.two": "طاولتان",
   "manager.tables.count.few": "{count} طاولات",
   "manager.tables.count.many": "{count} طاولة",
-  "manager.tables.count.other": "{count} طاولة"
+  "manager.tables.count.other": "{count} طاولة",
+  "pos.share.title": "تقسيم الفاتورة",
+  "pos.share.byDish": "بالأصناف",
+  "pos.share.evenly": "بالتساوي",
+  "pos.share.people": "كم شخصًا سيدفع المتبقي؟",
+  "pos.share.fewer": "شخص أقل",
+  "pos.share.additional": "شخص إضافي",
+  "pos.share.allPaid": "كل الأصناف مدفوعة. المتبقي يُقسم بالتساوي.",
+  "pos.share.amount": "يدفع هذا الشخص",
+  "pos.share.take": "ادفع هذه الحصة",
+  "pos.share.now": "حصة شخص واحد",
+  "pos.share.giveChange": "أعد للعميل {change}. بقي على الفاتورة {left}"
 }

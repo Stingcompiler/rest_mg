@@ -35,7 +35,7 @@ import { AppHeader } from '@/components/layout/layout';
 import { Divider } from '@/components/primitives/indicators';
 import { customerRepository, orderRepository, type CustomerRecord, type ReferenceUse } from '@/db';
 import { formatDate, formatTime, useI18n } from '@/i18n';
-import { buildPrintContext, printReceiptToPaper } from '@/print';
+import { buildPrintContext, printPaymentToPaper, printReceiptToPaper } from '@/print';
 import { DomainError, WALK_IN_CUSTOMER_ID, creditRoom, withinCredit, type PaymentMethod } from '@/domain';
 import { setFlash } from '@/lib/flash';
 import { usePos } from './PosProvider';
@@ -254,12 +254,11 @@ export function PaymentScreen() {
   // Paper in the customer's hand, now — without waiting for the bill to close
   // and without leaving the screen. Closing already queues a thermal receipt;
   // this is the copy a browser can actually produce, on demand.
-  const printNow = () => {
-    const opened = printReceiptToPaper(
-      order,
-      buildPrintContext(i18n.locale, i18n.numerals),
-      `${i18n.t('print.order')} ${order.toSnapshot().number}`,
-    );
+  const printNow = (paymentId?: string) => {
+    const context = buildPrintContext(i18n.locale, i18n.numerals);
+    const title = `${i18n.t('print.order')} ${order.toSnapshot().number}`;
+    // One person's part, or the whole bill.
+    const opened = paymentId ? printPaymentToPaper(order, paymentId, context, title) : printReceiptToPaper(order, context, title);
     setFeedback({
       tone: opened ? 'ok' : 'error',
       text: i18n.t(opened ? 'pos.payment.printed' : 'pos.payment.printBlocked'),
@@ -441,6 +440,19 @@ export function PaymentScreen() {
                   />
                   {payment.unconfirmed ? <Badge label={i18n.t('pos.payment.unconfirmed')} tone="warning" /> : null}
                 </div>
+                {/* A payment of the whole bill has the bill's own receipt. */}
+                {payment.amountMinor < total ? (
+                  <IconButton
+                    variant="quiet"
+                    label={i18n.t('pos.share.print', {
+                      method: i18n.t(METHOD_LABEL_KEY[payment.method]),
+                      amount: i18n.money(payment.amountMinor),
+                    })}
+                    onClick={() => printNow(payment.id)}
+                  >
+                    <Printer size={18} />
+                  </IconButton>
+                ) : null}
                 {/* The wrong method or amount comes off here. The only way out
                     used to be cancelling the whole bill. */}
                 <IconButton
@@ -477,7 +489,7 @@ export function PaymentScreen() {
             )}
           </CalloutPanel>
           <div className="grid grid-cols-[1fr_1.4fr] gap-10">
-            <Button variant="secondary" size="xl" onClick={printNow}>
+            <Button variant="secondary" size="xl" onClick={() => printNow()}>
               <span className="flex items-center justify-center gap-6">
                 <Printer size={18} />
                 {i18n.t('pos.payment.printReceipt')}

@@ -1194,5 +1194,9 @@
   "pos.table.elsewhereBy": "طاولة {name} عليها الفاتورة {number} عند {cashier}. ما يُضاف إليها يُضاف من هناك.",
   "pos.table.elsewhereAsk": "طاولة {name} عليها الفاتورة {number} على جهاز آخر. ما يُضاف إليها يُضاف من هناك.",
   "pos.table.second": "فاتورة ثانية هنا",
-  "pos.table.offline": "أنت غير متصل، فقد تكون طاولة هنا مشغولة على جهاز آخر."
+  "pos.table.offline": "أنت غير متصل، فقد تكون طاولة هنا مشغولة على جهاز آخر.",
+  "print.paymentReceipt": "إيصال دفعة",
+  "print.billTotal": "إجمالي الفاتورة",
+  "print.billLeft": "بقي على الفاتورة",
+  "pos.share.print": "اطبع إيصال هذه الدفعة: {method} {amount}"
 }

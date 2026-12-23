@@ -1194,5 +1194,9 @@
   "pos.table.elsewhereBy": "Table {name} has bill {number} with {cashier}. Add to it from there.",
   "pos.table.elsewhereAsk": "Table {name} has bill {number} on another till. Add to it from there.",
   "pos.table.second": "A second bill here",
-  "pos.table.offline": "You are offline, so a table here may be busy on another till."
+  "pos.table.offline": "You are offline, so a table here may be busy on another till.",
+  "print.paymentReceipt": "Payment receipt",
+  "print.billTotal": "Bill total",
+  "print.billLeft": "Left on the bill",
+  "pos.share.print": "Print a receipt for this payment: {method} {amount}"
 }

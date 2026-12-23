@@ -86,6 +86,10 @@ export function buildPrintContext(locale: Locale, numerals: Numerals): PrintCont
         credit: t('pos.payment.credit'),
       },
       refunded: t('drawer.kind.refund'),
+      paymentReceipt: t('print.paymentReceipt'),
+      billTotal: t('print.billTotal'),
+      billLeft: t('print.billLeft'),
+      reference: t('pos.payment.referenceTitle'),
       openingFloat: t('pos.shift.openingFloat'),
       movement: {
         fuel: t('drawer.kind.fuel'),

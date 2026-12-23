@@ -103,6 +103,7 @@ function orderToServer(order: OrderRecord) {
     shift_ref: order.shiftRef,
     void_reason: order.voidReason,
     corrects_id: order.correctsId,
+    kitchen_printed_at: order.kitchenPrintedAt ?? null,
     created_at: order.createdAt,
     updated_at: order.updatedAt,
     lines: order.lines.map(lineToServer),

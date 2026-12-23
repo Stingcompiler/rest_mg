@@ -86,7 +86,8 @@ export function getPrintService(): PrintService {
   return serviceSingleton;
 }
 
-export { renderDocumentToHtml, printDocumentInBrowser } from './html';
+export { renderDocumentToHtml, printDocumentInBrowser, printTicketsInBrowser } from './html';
+export { KITCHEN_PAPER, KITCHEN_PAPER_KEY, autoPrints, readKitchenPaper, type KitchenPaper } from './kitchenPaper';
 
 /**
  * Print a receipt to actual paper via the browser, for a device with no thermal

@@ -18,6 +18,8 @@
  * does not change when it does.
  */
 
+import type { PrintDocument } from '@/print/document';
+
 /** Minor units, as a decimal string. Parse with `toMinor`, never `Number()`. */
 export type MoneyString = string;
 
@@ -79,6 +81,8 @@ export interface OrderRecord {
   shiftRef: string | null;
   voidReason: string;
   correctsId: string | null;
+  /** When a kitchen ticket of it was printed at the till. Absent before batch 72. */
+  kitchenPrintedAt?: IsoTimestamp | null;
   createdAt: IsoTimestamp;
   updatedAt: IsoTimestamp;
   /** Set once the server has acknowledged this record; null until then. */
@@ -210,6 +214,26 @@ export interface PrintJobRecord {
   nextAttemptAt: number;
   lastError: string | null;
 }
+
+/**
+ * A ticket sent from the till that the kitchen may not have (batch 72).
+ *
+ * Written with the order, removed when the server acknowledges that order (the
+ * kitchen screen reads the server) or when somebody prints it. What is left
+ * after a sync run is what the kitchen has not been told.
+ */
+export interface KitchenHandoffRecord {
+  id: string;
+  orderId: string;
+  number: string;
+  /** The ticket carries only changes to an order sent before. */
+  amendment: boolean;
+  /** The ticket as it was when sent, ready to print. */
+  ticket: PrintDocument;
+  createdAt: number;
+}
+
+export type NewKitchenHandoff = Pick<KitchenHandoffRecord, 'number' | 'amendment' | 'ticket'>;
 
 export interface OutboxRecord {
   /** `${type}:${recordId}` — deterministic, so re-saving an order never queues

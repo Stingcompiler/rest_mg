@@ -6,7 +6,8 @@
  * neither does. A closed order that was never queued for sync cannot exist.
  */
 import { STORES } from '../schema';
-import type { OrderRecord, OrderStatus } from '../records';
+import { newId } from '@/domain';
+import type { KitchenHandoffRecord, NewKitchenHandoff, OrderRecord, OrderStatus } from '../records';
 import { getAll, request, txDone } from '../idb';
 import { enqueue } from '../outbox';
 import { openDatabase } from '../open';
@@ -37,13 +38,18 @@ export class OrderRepository {
   /**
    * Persist an order. When it is bound for the server (sent, closed, void), the
    * same transaction queues it for upload — the atomic write the whole offline
-   * contract rests on.
+   * contract rests on. A kitchen ticket sent with it is kept in that write too,
+   * so a sent order without its ticket cannot exist either.
    */
-  async save(order: OrderRecord): Promise<void> {
+  async save(order: OrderRecord, handoff?: NewKitchenHandoff): Promise<void> {
     const db = await this.db();
     const record = withItemCount(order);
-    const tx = db.transaction([STORES.orders, STORES.outbox], 'readwrite');
+    const tx = db.transaction([STORES.orders, STORES.outbox, STORES.kitchenHandoffs], 'readwrite');
     tx.objectStore(STORES.orders).put(record);
+    if (handoff) {
+      const row: KitchenHandoffRecord = { id: newId(), orderId: record.id, createdAt: Date.now(), ...handoff };
+      tx.objectStore(STORES.kitchenHandoffs).put(row);
+    }
     if (PUSHABLE.has(record.status)) {
       enqueue(tx, 'order', record);
     }

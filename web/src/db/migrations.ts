@@ -121,9 +121,19 @@ const addCustomersStore: Migration = {
   },
 };
 
+const addKitchenHandoffs: Migration = {
+  version: 5,
+  description: 'Keep each kitchen ticket until the server has it or it is printed.',
+  migrate(db) {
+    const handoffs = db.createObjectStore(STORES.kitchenHandoffs, { keyPath: 'id' });
+    handoffs.createIndex('orderId', 'orderId');
+  },
+};
+
 export const MIGRATIONS: Migration[] = [
   createInitialStores,
   addOrderItemCount,
   addPrintJobsStore,
   addCustomersStore,
+  addKitchenHandoffs,
 ];

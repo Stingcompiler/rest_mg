@@ -14,6 +14,7 @@ import { ListOrdered } from 'lucide-react';
 import { AppHeader, Button, EmptyState, Numeric, OrderCard, ConfirmDialog, SegmentedControl } from '@/components';
 import { useI18n } from '@/i18n';
 import { DomainError, type OrderType } from '@/domain';
+import { KitchenHandoffBanner } from './KitchenHandoffBanner';
 import { usePos } from './PosProvider';
 import { PosRail } from './PosRail';
 
@@ -112,6 +113,7 @@ export function OpenOrdersScreen() {
             </div>
           }
         />
+        <KitchenHandoffBanner />
         <div className="flex-none overflow-x-auto px-16 pt-12 md:hidden">{filterControl}</div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-16">

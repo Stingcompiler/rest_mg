@@ -79,6 +79,9 @@ class Order(BaseModel):
         max_length=16, choices=KitchenStatus.choices, default=KitchenStatus.QUEUED, db_index=True
     )
     kitchen_updated_at = models.DateTimeField(null=True, blank=True)
+    # The till printed this order's ticket while the line was down (batch 72).
+    # The board says so when the order arrives, or the food is cooked twice.
+    kitchen_printed_at = models.DateTimeField(null=True, blank=True)
 
     # Present and nullable from day one so future modules never force a rewrite.
     table_id = models.UUIDField(null=True, blank=True)

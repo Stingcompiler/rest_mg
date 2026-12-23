@@ -31,6 +31,7 @@ class OrderPushSerializer(serializers.Serializer):
     total_minor = MoneyField()
     opened_at = serializers.DateTimeField()
     sent_at = serializers.DateTimeField(required=False, allow_null=True)
+    kitchen_printed_at = serializers.DateTimeField(required=False, allow_null=True)
     closed_at = serializers.DateTimeField(required=False, allow_null=True)
     cashier_id = serializers.UUIDField(required=False, allow_null=True)
     cashier_name = serializers.CharField(max_length=80, required=False, allow_blank=True)

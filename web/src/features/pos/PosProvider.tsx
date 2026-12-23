@@ -18,13 +18,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import {
   fromMinor,
+  kitchenHandoffRepository,
   menuRepository,
   openDatabase,
   orderRepository,
   pendingCount,
   settingsRepository,
   shiftRepository,
+  type KitchenHandoffRecord,
 } from '@/db';
+import { keepStorage } from '@/lib/keepStorage';
 import { runSync, startSyncPump, type SyncResult } from '@/sync';
 import { hydrateOrder, orderToRecord, shiftRecordToSnapshot, shiftToRecord } from '@/db/mappers';
 import {
@@ -40,13 +43,19 @@ import {
   type OrderType,
 } from '@/domain';
 import {
+  KITCHEN_PAPER_KEY,
+  autoPrints,
+  buildKitchenTicket,
   buildPrintContext,
   drainPrintQueue,
   getPrintService,
   printKitchenTicket,
   printReceipt,
+  printTicketsInBrowser,
+  readKitchenPaper,
   setRestaurantIdentity,
   startPrintPump,
+  type KitchenPaper,
 } from '@/print';
 import { RESTAURANT_IDENTITY_KEY, type RestaurantIdentity } from '@/sync';
 import { readLocale, readNumerals } from '@/i18n/preferences';
@@ -109,6 +118,15 @@ interface PosContextValue {
    */
   saveFailed: boolean;
   dismissSaveFailure(): void;
+
+  /** Tickets the last sync run could not deliver: the kitchen has not got them. */
+  kitchenUnreached: KitchenHandoffRecord[];
+  /** Print them on this device. False when the browser cannot print. */
+  printUnreached(): boolean;
+  /** Print the last printed tickets once more (a jam, a cancelled dialog). */
+  reprintTickets(): void;
+  kitchenPaper: KitchenPaper;
+  setKitchenPaper(paper: KitchenPaper): void;
 
   // Order entry
   newCart(): Promise<void>;
@@ -210,6 +228,10 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [kitchenUnreached, setKitchenUnreached] = useState<KitchenHandoffRecord[]>([]);
+  const [kitchenPaper, setKitchenPaperState] = useState<KitchenPaper>('ask');
+  const kitchenPaperRef = useRef<KitchenPaper>('ask');
+  const lastPrintedRef = useRef<KitchenHandoffRecord[]>([]);
 
   const bump = useCallback(() => setVersion((value) => value + 1), []);
 
@@ -236,6 +258,53 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const refreshPending = useCallback(async () => {
     const db = await openDatabase();
     setPending(await pendingCount(db));
+  }, []);
+
+  // Until the server has them, today's bills exist only on this device.
+  useEffect(() => void keepStorage(), []);
+
+  const setKitchenPaper = useCallback((paper: KitchenPaper) => {
+    kitchenPaperRef.current = paper;
+    setKitchenPaperState(paper);
+    void settingsRepository.set(KITCHEN_PAPER_KEY, paper);
+  }, []);
+  useEffect(() => {
+    void settingsRepository.get(KITCHEN_PAPER_KEY).then((stored) => {
+      kitchenPaperRef.current = readKitchenPaper(stored);
+      setKitchenPaperState(kitchenPaperRef.current);
+    });
+  }, []);
+
+  /** Print kitchen tickets here and stop reporting them as not delivered. */
+  const printTickets = useCallback((rows: KitchenHandoffRecord[]): boolean => {
+    if (rows.length === 0) return false;
+    // Marked before the dialog opens: it blocks the page, and a sync finishing
+    // behind it must not print the same tickets again.
+    const at = new Date().toISOString();
+    const ids = new Set(rows.map((row) => row.id));
+    for (const row of rows) {
+      cartRef.current.list().find((order) => order.id === row.orderId)?.markKitchenPrinted(at);
+    }
+    setKitchenUnreached((current) => current.filter((row) => !ids.has(row.id)));
+    void kitchenHandoffRepository
+      .markPrinted([...ids], at)
+      .catch((error) => console.error('[print] mark printed', error));
+    lastPrintedRef.current = rows;
+    return printTicketsInBrowser(rows.map((row) => row.ticket));
+  }, []);
+
+  const refreshUnreached = useCallback(
+    async (startedAt: number) => {
+      const rows = await kitchenHandoffRepository.list(startedAt);
+      setKitchenUnreached(rows);
+      if (rows.length > 0 && autoPrints(kitchenPaperRef.current, 'unreached')) printTickets(rows);
+    },
+    [printTickets],
+  );
+
+  const printUnreached = useCallback(() => printTickets(kitchenUnreached), [kitchenUnreached, printTickets]);
+  const reprintTickets = useCallback(() => {
+    printTicketsInBrowser(lastPrintedRef.current.map((row) => row.ticket));
   }, []);
 
   // --- initial load from IndexedDB (no network) -----------------------------
@@ -298,6 +367,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     (result: SyncResult) => {
       if (!result.skipped) setOnline(result.online);
       setPending(result.pending);
+      void refreshUnreached(result.startedAt).catch((error) => console.error('[pos] kitchen tickets', error));
       // Undefined means the run never reached the server. Keep the last known
       // list rather than clearing it, so a dropped connection does not read
       // as "nobody is waiting" — the rail's offline dot says the rest.
@@ -313,7 +383,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       }
       if (result.online) void refreshIdentity();
     },
-    [refreshIdentity, reloadMenu],
+    [refreshIdentity, refreshUnreached, reloadMenu],
   );
 
   useEffect(() => startSyncPump(applySyncResult), [applySyncResult]);
@@ -498,17 +568,29 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     // commits would find an empty queue and leave the kitchen waiting a full
     // interval for its ticket. The print is queued durably and drained in the
     // background, so a dead printer never blocks the send.
+    const context = currentPrintContext();
+    // With a printer of its own the till prints every ticket itself; without
+    // one, the ticket is kept until the kitchen screen can have it.
+    const handoff = getPrintService().simulated
+      ? { number: order.toSnapshot().number, amendment: sent.amendment, ticket: buildKitchenTicket(order, context, sent) }
+      : undefined;
     void afterSave(
-      () => saveOrder(order),
+      () => orderRepository.save(orderToRecord(order), handoff),
       () => {
         void refreshPending();
+        if (handoff && autoPrints(kitchenPaperRef.current, 'send')) {
+          void kitchenHandoffRepository
+            .list()
+            .then((rows) => printTickets(rows.filter((row) => row.orderId === order.id)))
+            .catch((error) => console.error('[print] kitchen ticket', error));
+        }
         // Nudge the sync so the kitchen display sees the ticket now rather than
         // at the next interval. If the line is down this does nothing and the
         // printed ticket carries the order, which is the point of printing it.
         syncNow();
         // An amendment prints only what changed: a second copy of the whole
         // order is cooked twice.
-        void printKitchenTicket(order, currentPrintContext(), sent)
+        void printKitchenTicket(order, context, sent)
           .then(kickPrintQueue)
           .catch((error) => console.error('[print] kitchen ticket', error));
       },
@@ -516,7 +598,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     );
     bump();
     return sent;
-  }, [bump, refreshPending, reportSaveFailure, saveOrder, syncNow]);
+  }, [bump, printTickets, refreshPending, reportSaveFailure, syncNow]);
 
   const addPayment = useCallback(
     (input: NewPaymentInput) => {
@@ -760,6 +842,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       saveFailed,
       dismissSaveFailure,
+      kitchenUnreached,
+      printUnreached,
+      reprintTickets,
+      kitchenPaper,
+      setKitchenPaper,
       newCart,
       switchCart,
       parkActive,
@@ -800,6 +887,11 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       saveFailed,
       dismissSaveFailure,
+      kitchenUnreached,
+      printUnreached,
+      reprintTickets,
+      kitchenPaper,
+      setKitchenPaper,
     ],
   );
 

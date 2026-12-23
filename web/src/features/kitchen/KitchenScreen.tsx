@@ -5,9 +5,9 @@
  *
  * Unlike the cashier this is deliberately **online**: it polls the server for
  * tickets, because the food is ordered on a different device. If the network
- * drops it says so and stops updating; the printed ticket is the fallback that
- * keeps the kitchen working, which is why losing this screen is an
- * inconvenience rather than a failure.
+ * drops it says so and stops updating. The till then tells the cashier which
+ * orders did not arrive and prints their tickets (batch 72); a ticket that was
+ * printed says so here when it lands, so it is not cooked twice.
  *
  * The board is big, high-contrast, and touch-first: a cook glances at it from a
  * metre away with their hands full. Each ticket advances queued → preparing →
@@ -261,6 +261,10 @@ export function KitchenScreen() {
                       {i18n.plural('kitchen.minutesAgo', minutes)}
                     </span>
                   </div>
+
+                  {ticket.kitchen_printed_at ? (
+                    <span className="text-ar-base font-semibold text-warning">{i18n.t('kitchen.printed')}</span>
+                  ) : null}
 
                   {/* The part that matters: what to cook, at a glance. */}
                   <ul className="flex flex-col gap-8">

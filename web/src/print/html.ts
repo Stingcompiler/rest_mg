@@ -113,6 +113,7 @@ const PRINT_CSS = `
   }
   #${PRINT_ROOT_ID} .divider { border-top: 1px dashed #000; margin: 6px 0; }
   #${PRINT_ROOT_ID} .feed { height: 8px; }
+  #${PRINT_ROOT_ID} .slip + .slip { break-before: page; }
 }
 `;
 
@@ -171,6 +172,20 @@ ${body}
  * build-time render), so the caller can still say something useful.
  */
 export function printDocumentInBrowser(doc: PrintDocument, _title = 'receipt'): boolean {
+  return printHtmlInBrowser(doc.dir, doc.blocks.map(blockToHtml).join(''));
+}
+
+/** Each ticket on its own slip, for one trip through the print dialog. */
+export function ticketsToHtml(tickets: PrintDocument[]): string {
+  return tickets.map((ticket) => `<div class="slip">${ticket.blocks.map(blockToHtml).join('')}</div>`).join('');
+}
+
+export function printTicketsInBrowser(tickets: PrintDocument[]): boolean {
+  if (tickets.length === 0) return false;
+  return printHtmlInBrowser(tickets[0].dir, ticketsToHtml(tickets));
+}
+
+function printHtmlInBrowser(dir: PrintDocument['dir'], html: string): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
 
   // A second press while the dialog is open must not stack two receipts.
@@ -184,8 +199,8 @@ export function printDocumentInBrowser(doc: PrintDocument, _title = 'receipt'): 
 
   const root = document.createElement('div');
   root.id = PRINT_ROOT_ID;
-  root.dir = doc.dir;
-  root.innerHTML = doc.blocks.map(blockToHtml).join('');
+  root.dir = dir;
+  root.innerHTML = html;
   document.body.appendChild(root);
 
   let done = false;

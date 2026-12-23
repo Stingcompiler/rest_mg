@@ -156,3 +156,35 @@ class KitchenBoardTests(TestCase):
         client = APIClient()
         client.force_authenticate(user=cashier)
         self.assertIn(client.get(TICKETS).status_code, {401, 403})
+
+
+class PrintedTicketTests(TestCase):
+    """A ticket printed at the till while the line was down (batch 72): the board
+    says so when it arrives, or the kitchen cooks the order twice."""
+
+    def setUp(self):
+        self.branch = make_branch()
+        _, self.token = make_device(branch=self.branch)
+        self.till = APIClient()
+        self.till.credentials(HTTP_AUTHORIZATION=f"Device {self.token}")
+        make_manager(branch=self.branch, username="cook", role=ManagerUser.Role.KITCHEN)
+        self.kitchen = APIClient()
+        self.kitchen.post(
+            "/api/v1/auth/login/", {"username": "cook", "password": "correct-horse-battery"}, format="json"
+        )
+
+    def _push(self, payload):
+        response = self.till.post(PUSH, envelope(record("order", payload)), format="json")
+        self.assertEqual(response.data["results"][0]["status"], "accepted")
+
+    def test_the_board_knows_a_ticket_was_printed(self):
+        printed_at = timezone.now()
+        payload = order_payload(status="sent", payments=[])
+        payload["kitchen_printed_at"] = printed_at.isoformat()
+        self._push(payload)
+        ticket = self.kitchen.get(TICKETS).data["tickets"][0]
+        self.assertEqual(ticket["kitchen_printed_at"], printed_at)
+
+    def test_an_ordinary_ticket_and_an_older_till_say_nothing(self):
+        self._push(order_payload(status="sent", payments=[]))
+        self.assertIsNone(self.kitchen.get(TICKETS).data["tickets"][0]["kitchen_printed_at"])

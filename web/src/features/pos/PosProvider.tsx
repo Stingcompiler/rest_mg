@@ -153,6 +153,9 @@ interface PosContextValue {
   /** The restaurant's areas and fees, from the last sync (batch 76). */
   deliveryAreas: DeliveryArea[];
   setDeliveryFee(amountMinor: Money): void;
+  /** The restaurant's tables, from the last sync; empty when it named none (batch 82). */
+  tables: string[];
+  setTable(name: string): void;
   /** Send what the kitchen does not have yet. Null when nothing was sent. */
   sendToKitchen(): KitchenSend | null;
 
@@ -269,10 +272,12 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
   // The receipt's header: the restaurant's profile, which every pull brings.
   const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>([]);
+  const [tables, setTables] = useState<string[]>([]);
   const refreshIdentity = useCallback(async () => {
     const identity = (await settingsRepository.get<RestaurantIdentity>(RESTAURANT_IDENTITY_KEY)) ?? null;
     setRestaurantIdentity(identity);
     setDeliveryAreas(identity?.deliveryAreas ?? []);
+    setTables(identity?.tables ?? []);
   }, []);
 
   const refreshPending = useCallback(async () => {
@@ -585,6 +590,17 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       const order = cartRef.current.active();
       if (!order) return;
       order.setDeliveryFee(amountMinor);
+      persistOrder(order);
+      bump();
+    },
+    [bump, persistOrder],
+  );
+
+  const setTable = useCallback(
+    (name: string) => {
+      const order = cartRef.current.active();
+      if (!order || order.tableName === name) return;
+      order.setTable(name);
       persistOrder(order);
       bump();
     },
@@ -948,6 +964,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       applyDiscount,
       deliveryAreas,
       setDeliveryFee,
+      tables,
+      setTable,
       sendToKitchen,
       addPayment,
       removePayment,
@@ -974,6 +992,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       ready,
       version,
       categories,
+      deliveryAreas,
+      tables,
       online,
       pending,
       pendingDeliveries,

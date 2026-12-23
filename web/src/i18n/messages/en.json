@@ -1125,5 +1125,21 @@
   "manager.refunds.title": "Refunds",
   "manager.money.refunds": "Given back",
   "manager.money.refundsNote": "Already off the takings",
-  "customers.refundLine": "Refund"
+  "customers.refundLine": "Refund",
+  "error.table_dine_in_only": "Only an order eaten in has a table",
+  "pos.table.label": "Table",
+  "pos.table.named": "Table {name}",
+  "pos.table.pick": "Pick a table",
+  "pos.table.openBill": "Open bill",
+  "pos.table.none": "No table",
+  "manager.tables.title": "Tables",
+  "manager.tables.hint": "The cashier picks one for an order eaten in. The kitchen and the receipt show it.",
+  "manager.tables.label": "For example: 1-12, Family",
+  "manager.tables.count": "{count} tables",
+  "manager.tables.count.zero": "no tables",
+  "manager.tables.count.one": "{count} table",
+  "manager.tables.count.two": "{count} tables",
+  "manager.tables.count.few": "{count} tables",
+  "manager.tables.count.many": "{count} tables",
+  "manager.tables.count.other": "{count} tables"
 }

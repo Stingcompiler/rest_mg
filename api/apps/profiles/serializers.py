@@ -51,6 +51,8 @@ def validate_hours_rows(rows):
 
 
 _MAX_AREAS = 60
+# As long as the name an order carries.
+TABLE_NAME_LENGTH = 20
 
 
 def clean_delivery_areas(rows):
@@ -89,6 +91,9 @@ class RestaurantProfileSerializer(serializers.Serializer):
     photos = serializers.ListField(child=serializers.DictField(), required=False)
     delivery_links = serializers.ListField(child=serializers.DictField(), required=False)
     delivery_areas = serializers.ListField(child=serializers.DictField(), required=False)
+    tables = serializers.ListField(
+        child=serializers.CharField(max_length=TABLE_NAME_LENGTH), required=False, max_length=100
+    )
     transfer_details = serializers.CharField(max_length=240, required=False, allow_blank=True)
     # Read-only and absolute, so the same string works from the manager app and
     # from a visitor's phone on the public page. The files themselves go up
@@ -118,6 +123,11 @@ class RestaurantProfileSerializer(serializers.Serializer):
 
     def validate_delivery_areas(self, value):
         return clean_delivery_areas(value)
+
+    def validate_tables(self, value):
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Two tables have the same name.")
+        return value
 
     def validate_slug(self, value):
         clashes = RestaurantProfile.objects.filter(slug=value)

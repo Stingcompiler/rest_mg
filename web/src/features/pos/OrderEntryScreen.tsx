@@ -52,6 +52,7 @@ import { takeFlash } from '@/lib/flash';
 import { KitchenHandoffBanner, KitchenPaperDialog } from './KitchenHandoffBanner';
 import { OpeningFloatDialog } from './OpeningFloatDialog';
 import { DeliveryFeeDialog } from './DeliveryFeeDialog';
+import { TableDialog } from './TableDialog';
 import { OptionsDialog } from '@/features/catalog/OptionsDialog';
 import { usePos } from './PosProvider';
 import { PosRail } from './PosRail';
@@ -85,6 +86,7 @@ export function OrderEntryScreen() {
   // The dish whose size or add-ons are being asked for (batch 80).
   const [choosing, setChoosing] = useState<MenuItem | null>(null);
   const [feeOpen, setFeeOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [paperOpen, setPaperOpen] = useState(false);
   // A line the kitchen has, waiting for the reason it is being taken off.
@@ -145,7 +147,8 @@ export function OrderEntryScreen() {
 
   const cartTabs = pos.cart.list().map((cartOrder) => ({
     id: cartOrder.id,
-    label: cartOrder.toSnapshot().number,
+    // Whoever carries the plate thinks of the table, not of the bill's number.
+    label: cartOrder.tableName ? i18n.t('pos.table.named', { name: cartOrder.tableName }) : cartOrder.toSnapshot().number,
     total: i18n.money(cartOrder.total()),
   }));
 
@@ -174,6 +177,16 @@ export function OrderEntryScreen() {
             onChange={pos.setOrderType}
             ariaLabel={i18n.t('pos.orderType.label')}
           />
+          {order.type === 'dine_in' && (pos.tables.length > 0 || order.tableName) ? (
+            <button
+              type="button"
+              onClick={() => setTableOpen(true)}
+              className="mt-8 flex min-h-control-md w-full items-center justify-between rounded-md border border-line px-12 text-ar-base text-accent"
+            >
+              {i18n.t(order.tableName ? 'pos.table.label' : 'pos.table.pick')}
+              {order.tableName ? <span className="font-semibold">{order.tableName}</span> : null}
+            </button>
+          ) : null}
           {order.type === 'delivery' ? (
             <button
               type="button"
@@ -496,6 +509,17 @@ export function OrderEntryScreen() {
       {pos.ready && pos.shift.needsOpeningFloat() ? <OpeningFloatDialog onConfirm={pos.setOpeningFloat} /> : null}
 
       {toast ? <Toast message={toast} onDismiss={() => setToast(null)} /> : null}
+
+      {tableOpen && order ? (
+        <TableDialog
+          tables={pos.tables}
+          current={order}
+          orders={pos.cart.list()}
+          onPick={pos.setTable}
+          onOpen={pos.switchCart}
+          onClose={() => setTableOpen(false)}
+        />
+      ) : null}
 
       {feeOpen && order ? (
         <DeliveryFeeDialog

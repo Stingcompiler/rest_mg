@@ -26,6 +26,7 @@ class OrderPushSerializer(serializers.Serializer):
     type = serializers.ChoiceField(choices=Order.Type.choices)
     status = serializers.ChoiceField(choices=Order.Status.choices)
     table_id = serializers.UUIDField(required=False, allow_null=True)
+    table_name = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     customer_id = serializers.UUIDField(required=False, allow_null=True)
     subtotal_minor = MoneyField()
     discount_minor = MoneyField(required=False, default=0)

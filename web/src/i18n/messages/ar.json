@@ -1125,5 +1125,21 @@
   "manager.refunds.title": "المبالغ المُرجعة",
   "manager.money.refunds": "مبالغ مُرجعة",
   "manager.money.refundsNote": "مخصومة من المحصّل",
-  "customers.refundLine": "مرتجع"
+  "customers.refundLine": "مرتجع",
+  "error.table_dine_in_only": "الطاولة لطلبات الصالة فقط",
+  "pos.table.label": "الطاولة",
+  "pos.table.named": "طاولة {name}",
+  "pos.table.pick": "اختر الطاولة",
+  "pos.table.openBill": "فاتورة مفتوحة",
+  "pos.table.none": "بلا طاولة",
+  "manager.tables.title": "الطاولات",
+  "manager.tables.hint": "يختار الكاشير منها لطلبات الصالة، فتظهر في المطبخ وعلى الفاتورة.",
+  "manager.tables.label": "مثل: 1-12، العائلات",
+  "manager.tables.count": "{count} طاولة",
+  "manager.tables.count.zero": "لا طاولات",
+  "manager.tables.count.one": "طاولة واحدة",
+  "manager.tables.count.two": "طاولتان",
+  "manager.tables.count.few": "{count} طاولات",
+  "manager.tables.count.many": "{count} طاولة",
+  "manager.tables.count.other": "{count} طاولة"
 }

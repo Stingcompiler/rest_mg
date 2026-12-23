@@ -36,6 +36,8 @@ export interface OrderSnapshot {
   type: OrderType;
   status: OrderStatus;
   tableId: string | null;
+  /** The table by name, for an order eaten in (batch 82). */
+  tableName?: string;
   customerId: string | null;
   discountMinor: Money;
   /** Charged for the delivery, on top of the food. Absent before batch 76. */
@@ -227,6 +229,18 @@ export class Order {
     this.assertMutable();
     this.state.type = type;
     if (type !== 'delivery') this.state.deliveryFeeMinor = ZERO;
+    if (type !== 'dine_in') this.state.tableName = '';
+  }
+
+  /** Empty for none. A bill can move to another table while it is open. */
+  get tableName(): string {
+    return this.state.tableName ?? '';
+  }
+
+  setTable(name: string): void {
+    this.assertMutable();
+    assert(name === '' || this.state.type === 'dine_in', 'table_dine_in_only', 'Only an order eaten in has a table.');
+    this.state.tableName = name;
   }
 
   /**

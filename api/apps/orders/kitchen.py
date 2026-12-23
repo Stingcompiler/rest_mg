@@ -48,6 +48,7 @@ def _ticket(order: Order) -> dict:
         "status": order.status,
         "kitchen_status": order.kitchen_status,
         "table_id": str(order.table_id) if order.table_id else None,
+        "table_name": order.table_name,
         "cashier_name": order.cashier_name,
         # The kitchen cares when the food was ordered, not when the bill closed.
         "sent_at": order.sent_at or order.opened_at,

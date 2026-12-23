@@ -95,6 +95,7 @@ function orderToServer(order: OrderRecord) {
     type: order.type,
     status: order.status,
     table_id: order.tableId,
+    table_name: order.tableName ?? '',
     customer_id: order.customerId,
     subtotal_minor: order.subtotalMinor,
     discount_minor: order.discountMinor,

@@ -18,6 +18,7 @@ export interface KitchenTicket {
   status: string;
   kitchen_status: KitchenStatus;
   table_id: string | null;
+  table_name?: string;
   cashier_name: string;
   sent_at: string;
   /** The till printed this ticket while the line was down. */

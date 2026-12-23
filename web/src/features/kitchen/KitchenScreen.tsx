@@ -240,14 +240,16 @@ export function KitchenScreen() {
                   </div>
 
                   <div className="flex items-baseline justify-between">
-                    <span className="text-ar-base text-text-muted">
-                      {i18n.t(
-                        ticket.type === 'takeaway'
-                          ? 'pos.orderType.takeaway'
-                          : ticket.type === 'delivery'
-                            ? 'pos.orderType.delivery'
-                            : 'pos.orderType.dineIn',
-                      )}
+                    <span className={ticket.table_name ? 'text-ar-lg font-semibold' : 'text-ar-base text-text-muted'}>
+                      {ticket.table_name
+                        ? i18n.t('pos.table.named', { name: ticket.table_name })
+                        : i18n.t(
+                            ticket.type === 'takeaway'
+                              ? 'pos.orderType.takeaway'
+                              : ticket.type === 'delivery'
+                                ? 'pos.orderType.delivery'
+                                : 'pos.orderType.dineIn',
+                          )}
                     </span>
                     <span
                       className={

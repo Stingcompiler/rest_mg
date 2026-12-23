@@ -294,6 +294,8 @@ export interface RestaurantProfile {
   delivery_links: unknown[];
   /** Where the restaurant delivers, and for how much (batch 76). */
   delivery_areas: { name_ar: string; fee_minor: string }[];
+  /** Offered by the till for an order eaten in (batch 82). */
+  tables: string[];
   /** The account customers send a transfer to; shown on the page. */
   transfer_details: string;
   landing_page_enabled: boolean;

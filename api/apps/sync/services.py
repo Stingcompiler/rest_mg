@@ -331,6 +331,7 @@ def _write_order(data: dict, device, branch=None, existing: Order | None = None)
         type=data["type"],
         status=data["status"],
         table_id=data.get("table_id"),
+        table_name=data["table_name"],
         customer_id=data.get("customer_id"),
         subtotal_minor=data["subtotal_minor"],
         discount_minor=data.get("discount_minor", 0),

@@ -373,7 +373,16 @@ export interface Customer {
   owed_minor: string;
   settled_minor: string;
   balance_minor: string;
+  /** The most they may owe; null for no limit (batch 77). */
+  credit_limit_minor: string | null;
+  over_limit: boolean;
+  /** On the list only: what they owe by how long they have owed it. */
+  aging?: Aging;
+  oldest_days?: number | null;
 }
+
+/** Debt by age: up to a week, a month, two months, and older. */
+export type Aging = Record<'week' | 'month' | 'two_months' | 'older', string>;
 
 export interface StatementLine {
   kind: 'charge' | 'settlement';
@@ -402,11 +411,13 @@ export interface NewSettlement {
  * this page — the screen shows it as a single headline figure, and summing the
  * visible rows would understate it by everything on page 2.
  */
-export type CustomerPage = Page<Customer> & { outstanding_minor: string };
+export type CustomerPage = Page<Customer> & { outstanding_minor: string; aging: Aging };
 
 export interface CustomerQuery extends PageQuery {
   q?: string;
   owing?: boolean;
+  /** Only those with something unpaid for more than 30 days. */
+  late?: boolean;
 }
 
 export const customersApi = {
@@ -414,11 +425,12 @@ export const customersApi = {
     const search = new URLSearchParams();
     if (params.q) search.set('q', params.q);
     if (params.owing) search.set('owing', 'true');
+    if (params.late) search.set('late', 'true');
     return request<CustomerPage>(`customers${withPaging(search, params)}`);
   },
   create: (body: { name: string; phone?: string; note?: string }) =>
     request<Customer>('customers', { method: 'POST', body: JSON.stringify(body) }),
-  update: (id: string, body: Partial<{ name: string; phone: string; note: string; is_active: boolean }>) =>
+  update: (id: string, body: Partial<{ name: string; phone: string; note: string; is_active: boolean; credit_limit_minor: string | null }>) =>
     request<Customer>(`customers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   retire: (id: string) => request<Customer>(`customers/${id}`, { method: 'DELETE' }),
   statement: (id: string, query: PageQuery = {}) =>

@@ -36,7 +36,7 @@ import { Divider } from '@/components/primitives/indicators';
 import { customerRepository, orderRepository, type CustomerRecord, type ReferenceUse } from '@/db';
 import { formatDate, formatTime, useI18n } from '@/i18n';
 import { buildPrintContext, printReceiptToPaper } from '@/print';
-import { DomainError, WALK_IN_CUSTOMER_ID, type PaymentMethod } from '@/domain';
+import { DomainError, WALK_IN_CUSTOMER_ID, creditRoom, withinCredit, type PaymentMethod } from '@/domain';
 import { setFlash } from '@/lib/flash';
 import { usePos } from './PosProvider';
 import { MAX_REFERENCE_LENGTH, cleanReference, isUsableReference } from './paymentReference';
@@ -467,7 +467,11 @@ export function PaymentScreen() {
       {pickingCustomer ? (
         <CustomerPicker
           customers={customers}
-          amount={i18n.money(chargeAmount)}
+          amountMinor={chargeAmount}
+          // Credit already put on this bill counts too: their balance moves only at close.
+          onBill={(id) =>
+            payments.reduce((sum, p) => (p.method === 'credit' && p.customerId === id ? sum + p.amountMinor : sum), 0n)
+          }
           onPick={(customerId) => {
             setPickingCustomer(false);
             payWith('credit', customerId);
@@ -483,14 +487,60 @@ export function PaymentScreen() {
  * Who owes this. Search is a plain filter over what the device already holds —
  * no network, because the till takes credit whether or not there is a line.
  */
+/** One customer: what they owe, and whether the limit lets them owe this too (batch 77). */
+function CustomerChoice({
+  customer,
+  amountMinor,
+  billMinor,
+  onPick,
+}: {
+  customer: CustomerRecord;
+  amountMinor: bigint;
+  billMinor: bigint;
+  onPick(customerId: string): void;
+}) {
+  const i18n = useI18n();
+  const balance = BigInt(customer.balanceMinor ?? '0') + billMinor;
+  const limit = customer.creditLimitMinor == null ? null : BigInt(customer.creditLimitMinor);
+  const allowed = withinCredit(amountMinor, balance, limit);
+  const room = creditRoom(balance, limit);
+  return (
+    <button
+      type="button"
+      disabled={!allowed}
+      onClick={() => onPick(customer.id)}
+      className="flex min-h-control-xl items-center justify-between gap-12 rounded-lg border border-line bg-surface-2 px-14 py-8 text-start disabled:cursor-not-allowed"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className={allowed ? 'break-words text-ar-base font-medium' : 'break-words text-ar-base font-medium text-text-muted'}>
+          {customer.name}
+        </span>
+        {customer.phone ? <span className="numeric self-start text-num-sm text-text-muted" dir="ltr">{customer.phone}</span> : null}
+      </span>
+      <span className="flex flex-none flex-col items-end text-ar-sm">
+        {balance > 0n ? <span className="text-credit">{i18n.t('pos.credit.owes', { amount: i18n.money(balance) })}</span> : null}
+        {room === null ? null : allowed ? (
+          <span className="text-text-muted">{i18n.t('pos.credit.room', { amount: i18n.money(room) })}</span>
+        ) : (
+          <span className="font-medium text-danger">
+            {room === 0n ? i18n.t('pos.credit.noRoom') : i18n.t('pos.credit.over', { amount: i18n.money(room) })}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 function CustomerPicker({
   customers,
-  amount,
+  amountMinor,
+  onBill,
   onPick,
   onCancel,
 }: {
   customers: CustomerRecord[];
-  amount: string;
+  amountMinor: bigint;
+  onBill(customerId: string): bigint;
   onPick(customerId: string): void;
   onCancel(): void;
 }) {
@@ -499,6 +549,11 @@ function CustomerPicker({
   // Focus in, Tab kept inside, Escape out (batch 15).
   const panel = useRef<HTMLDivElement>(null);
   useModalDialog(panel, onCancel);
+  // The unnamed account can carry a limit as well, or it would be the way round everyone else's.
+  const walkIn = customers.find((c) => c.id === WALK_IN_CUSTOMER_ID);
+  const walkInAllowed =
+    walkIn?.creditLimitMinor == null ||
+    withinCredit(amountMinor, BigInt(walkIn.balanceMinor ?? '0') + onBill(walkIn.id), BigInt(walkIn.creditLimitMinor));
   const term = query.trim();
   const shown = term
     ? customers.filter((c) => c.name.includes(term) || c.phone.includes(term))
@@ -517,7 +572,7 @@ function CustomerPicker({
         <div className="flex flex-none flex-col gap-10 border-b border-line p-16">
           <div className="flex items-baseline justify-between gap-12">
             <span className="text-ar-lg font-semibold">{i18n.t('pos.payment.pickCustomer')}</span>
-            <Numeric className="text-num-lg font-semibold text-credit">{amount}</Numeric>
+            <Numeric className="text-num-lg font-semibold text-credit">{i18n.money(amountMinor)}</Numeric>
           </div>
           <TextField
             value={query}
@@ -533,17 +588,7 @@ function CustomerPicker({
           ) : (
             <div className="flex flex-col gap-6">
               {shown.map((customer) => (
-                <button
-                  key={customer.id}
-                  type="button"
-                  onClick={() => onPick(customer.id)}
-                  className="flex min-h-control-xl items-center justify-between gap-12 rounded-lg border border-line bg-surface-2 px-14 text-start"
-                >
-                  <span className="truncate text-ar-base font-medium">{customer.name}</span>
-                  {customer.phone ? (
-                    <span className="numeric text-num-sm text-text-muted" dir="ltr">{customer.phone}</span>
-                  ) : null}
-                </button>
+                <CustomerChoice key={customer.id} customer={customer} amountMinor={amountMinor} billMinor={onBill(customer.id)} onPick={onPick} />
               ))}
             </div>
           )}
@@ -552,7 +597,7 @@ function CustomerPicker({
         <div className="flex flex-none gap-10 border-t border-line p-14">
           {/* Still possible to take unnamed counter credit — it is sometimes the
               honest answer — but now it is a choice rather than the only path. */}
-          <Button variant="secondary" onClick={() => onPick(WALK_IN_CUSTOMER_ID)}>
+          <Button variant="secondary" disabled={!walkInAllowed} onClick={() => onPick(WALK_IN_CUSTOMER_ID)}>
             {i18n.t('pos.payment.useWalkIn')}
           </Button>
           <Button variant="secondary" onClick={onCancel}>

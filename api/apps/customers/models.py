@@ -25,6 +25,9 @@ class Customer(BaseModel):
     phone = models.CharField(max_length=32, blank=True)
     note = models.CharField(max_length=240, blank=True)
     is_active = models.BooleanField(default=True)
+    # The most they may owe; empty for no limit, 0 for cash only (batch 77). The
+    # till holds to it. The server never refuses a sale over it: the food has gone.
+    credit_limit_minor = models.BigIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]

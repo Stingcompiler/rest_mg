@@ -188,6 +188,7 @@ class SyncViewSet(viewsets.ViewSet):
                     "name": c.name,
                     "phone": c.phone,
                     "is_active": c.is_active,
+                    "credit_limit_minor": None if c.credit_limit_minor is None else str(c.credit_limit_minor),
                     "server_updated_at": c.server_updated_at,
                 }
                 for c in customers

@@ -331,6 +331,7 @@ def _write_order(data: dict, device, branch=None, existing: Order | None = None)
         total_minor=data["total_minor"],
         opened_at=data["opened_at"],
         sent_at=data.get("sent_at"),
+        kitchen_printed_at=data.get("kitchen_printed_at"),
         closed_at=data.get("closed_at"),
         cashier_id=data.get("cashier_id"),
         cashier_name=data.get("cashier_name", ""),

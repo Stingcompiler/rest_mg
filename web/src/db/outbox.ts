@@ -84,7 +84,9 @@ const SOURCE_STORES: Partial<Record<SyncableType, string>> = {
  */
 export async function acknowledge(db: IDBDatabase, sent: OutboxRecord, syncedAt: string): Promise<boolean> {
   const source = SOURCE_STORES[sent.type];
-  const tx = db.transaction(source ? [STORES.outbox, source] : [STORES.outbox], 'readwrite');
+  const stores: string[] = source ? [STORES.outbox, source] : [STORES.outbox];
+  if (sent.type === 'order') stores.push(STORES.kitchenHandoffs);
+  const tx = db.transaction(stores, 'readwrite');
   const outbox = tx.objectStore(STORES.outbox);
   const current = (await request(outbox.get(sent.id))) as OutboxRecord | undefined;
   const settled = isSentSnapshot(current, sent);
@@ -97,6 +99,12 @@ export async function acknowledge(db: IDBDatabase, sent: OutboxRecord, syncedAt:
         record.syncedAt = syncedAt;
         store.put(record);
       }
+    }
+    if (sent.type === 'order') {
+      // The server has the order as it stands, so the kitchen screen does too.
+      const handoffs = tx.objectStore(STORES.kitchenHandoffs);
+      const keys = await request(handoffs.index('orderId').getAllKeys(sent.recordId));
+      for (const key of keys) handoffs.delete(key);
     }
   }
   await txDone(tx);

@@ -20,6 +20,8 @@ export interface KitchenTicket {
   table_id: string | null;
   cashier_name: string;
   sent_at: string;
+  /** The till printed this ticket while the line was down. */
+  kitchen_printed_at?: string | null;
   lines: KitchenTicketLine[];
 }
 

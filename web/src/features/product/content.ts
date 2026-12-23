@@ -70,7 +70,7 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
     contactAlt: { call: 'أو اتصل بنا', site: 'أو زر موقعنا التعريفي' },
     switchLabel: 'English',
     hero: {
-      headline: 'نظام طلبات وكاشير ومطبخ لمطعمك، يعمل حتى بلا إنترنت',
+      headline: 'طلبات ومطبخ لمطعمك، وكاشير يعمل بلا إنترنت',
       subhead: 'يستقبل الطلبات من الموقع والكاشير ويرسلها إلى المطبخ. ويرصد المبيعات والذمم في مكان واحد.',
       image: '/orderak/till.webp',
       alt: 'شاشة الكاشير في اوردراك: ثلاثة أصناف في الفاتورة، والإجمالي، وزرا الدفع والإرسال للمطبخ',
@@ -142,7 +142,7 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
     faq: [
       {
         q: 'هل يعمل بلا إنترنت؟',
-        a: 'نعم. الكاشير يحفظ كل شيء على الجهاز ويرسله حين يعود الاتصال. أما طلبات الموقع فتحتاج إلى إنترنت.',
+        a: 'الكاشير نعم: يحفظ كل شيء على الجهاز ويرسله حين يعود الاتصال. أما شاشة المطبخ وطلبات الموقع فتحتاج إلى إنترنت. وعند الانقطاع ينبّه الكاشير إلى الطلبات التي لم تصل المطبخ، ويطبع تذاكرها إن كانت لديه طابعة.',
       },
       { q: 'هل أحتاج إلى تثبيت برنامج؟', a: 'لا. يعمل من المتصفح على الحاسوب واللوحي والهاتف.' },
       {
@@ -170,7 +170,7 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
     contactAlt: { call: 'or call us', site: 'or visit our site' },
     switchLabel: 'عربي',
     hero: {
-      headline: 'Orders, till and kitchen for your restaurant, even offline',
+      headline: 'Restaurant orders and kitchen, with a till that works offline',
       subhead: 'It takes orders from your site and till, and sends them to the kitchen. Sales and credit stay together.',
       image: '/orderak/till.webp',
       alt: 'The Orderak till: three dishes on the bill, the total, and the pay and send-to-kitchen buttons',
@@ -242,7 +242,7 @@ export const PRODUCT_CONTENT: Record<Locale, ProductContent> = {
     faq: [
       {
         q: 'Does it work offline?',
-        a: 'Yes. The till saves everything on the device and sends it when the line returns. Website orders do need the internet.',
+        a: 'The till does: it saves everything on the device and sends it when the line returns. The kitchen screen and website orders do need the internet. When the line drops, the till names the orders the kitchen has not got. It prints their tickets if it has a printer.',
       },
       { q: 'Do I need to install anything?', a: 'No. It runs in the browser on a computer, a tablet or a phone.' },
       {

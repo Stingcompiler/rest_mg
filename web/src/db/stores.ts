@@ -15,6 +15,7 @@ export const STORES = {
   syncState: 'syncState',
   printJobs: 'printJobs',
   customers: 'customers',
+  kitchenHandoffs: 'kitchenHandoffs',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];

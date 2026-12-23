@@ -14,6 +14,7 @@ export { hashPin, verifyPin } from './pin';
 export * from './records';
 
 export { orderRepository, OrderRepository } from './repositories/orderRepository';
+export { kitchenHandoffRepository, KitchenHandoffRepository } from './repositories/kitchenHandoffRepository';
 export { menuRepository, MenuRepository } from './repositories/menuRepository';
 export { customerRepository, CustomerRepository } from './repositories/customerRepository';
 export { shiftRepository, ShiftRepository } from './repositories/shiftRepository';

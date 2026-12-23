@@ -16,6 +16,8 @@ import { pullMenu } from './pull';
 import { HttpSyncTransport, SyncHttpError, type SyncTransport } from './transport';
 
 export interface SyncResult {
+  /** When the run began (epoch ms): what was saved after it could not be in it. */
+  startedAt: number;
   online: boolean;
   skipped: boolean;
   pushed: number;
@@ -104,6 +106,7 @@ function withDeviceLock<T>(key: string, work: () => Promise<T>): Promise<T> {
 
 async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
   const { transport = new HttpSyncTransport(), dbName } = deps;
+  const startedAt = Date.now();
   const db = await openDatabase(dbName);
   const settings = new SettingsRepository(dbName);
   const token = await settings.get<string>(SETTINGS_KEYS.deviceToken);
@@ -129,6 +132,7 @@ async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
     kitchenReady = pullOutcome.kitchenReady;
   } catch (error) {
     return {
+      startedAt,
       online: false,
       skipped: false,
       pushed,
@@ -141,6 +145,7 @@ async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
   }
 
   return {
+    startedAt,
     online: true,
     skipped: false,
     pushed,

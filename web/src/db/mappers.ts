@@ -146,6 +146,7 @@ export function orderToRecord(order: Order, existing?: OrderRecord): OrderRecord
     shiftRef: snapshot.shiftRef,
     voidReason: snapshot.voidReason,
     correctsId: snapshot.correctsId,
+    kitchenPrintedAt: snapshot.kitchenPrintedAt ?? null,
     createdAt: existing?.createdAt ?? snapshot.openedAt,
     updatedAt: now(),
     // Any change unsyncs the record until the next successful push.
@@ -172,6 +173,7 @@ export function orderRecordToSnapshot(record: OrderRecord): OrderSnapshot {
     shiftRef: record.shiftRef,
     voidReason: record.voidReason,
     correctsId: record.correctsId,
+    kitchenPrintedAt: record.kitchenPrintedAt ?? null,
     lines: record.lines.map((line) => lineRecordToSnapshot(line, record.sentAt !== null)),
     payments: record.payments.map(paymentRecordToSnapshot),
   };

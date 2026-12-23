@@ -49,6 +49,7 @@ import { formatTime, useI18n } from '@/i18n';
 import { getPrintService } from '@/print';
 import { DomainError, type OrderType } from '@/domain';
 import { takeFlash } from '@/lib/flash';
+import { KitchenHandoffBanner, KitchenPaperDialog } from './KitchenHandoffBanner';
 import { OpeningFloatDialog } from './OpeningFloatDialog';
 import { usePos } from './PosProvider';
 import { PosRail } from './PosRail';
@@ -80,6 +81,7 @@ export function OrderEntryScreen() {
   const hasLines = liveLines.length > 0;
   const [discountOpen, setDiscountOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [paperOpen, setPaperOpen] = useState(false);
   // A line the kitchen has, waiting for the reason it is being taken off.
   const [voiding, setVoiding] = useState<{ id: string; name: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -98,12 +100,16 @@ export function OrderEntryScreen() {
     ? i18n.t('pos.cart.sendToKitchen')
     : kitchenChanges > 0
       ? i18n.t('pos.cart.sendChanges')
-      : i18n.t('pos.cart.inKitchen');
+      : pos.kitchenUnreached.some((row) => row.orderId === order?.id)
+        ? i18n.t('pos.cart.notInKitchen')
+        : i18n.t('pos.cart.inKitchen');
   const send = () => {
     const sent = pos.sendToKitchen();
     if (!sent) return;
     setCartOpen(false);
-    setToast(i18n.t(sent.amendment ? 'pos.cart.sentChangesToast' : 'pos.cart.sentToast'));
+    // Offline nothing has gone anywhere yet; the banner takes it from here.
+    if (!pos.online) setToast(i18n.t('pos.cart.savedNotSent'));
+    else setToast(i18n.t(sent.amendment ? 'pos.cart.sentChangesToast' : 'pos.cart.sentToast'));
   };
   // The keys of a till with a keyboard (batch 64): each does only what its
   // button does, and only when that button is available.
@@ -285,15 +291,22 @@ export function OrderEntryScreen() {
                   done. Said plainly, so the kitchen screen and the browser's
                   print button are known to be the way. */}
               {getPrintService().simulated ? (
-                <span className="hidden md:inline" title={i18n.t('pos.printer.simulatedHint')}>
+                <button
+                  type="button"
+                  onClick={() => setPaperOpen(true)}
+                  title={i18n.t('pos.printer.simulatedHint')}
+                  className="hidden outline-none md:inline"
+                >
                   <StatusChip label={i18n.t('pos.printer.simulated')} tone="neutral" />
-                </span>
+                </button>
               ) : null}
               <Numeric className="hidden text-num-base sm:inline">{formatTime(new Date())}</Numeric>
               <SettingsMenu />
             </>
           }
         />
+
+        <KitchenHandoffBanner />
 
         {pos.saveFailed ? (
           <div
@@ -444,6 +457,8 @@ export function OrderEntryScreen() {
           setVoiding(null);
         }}
       />
+
+      {paperOpen ? <KitchenPaperDialog onClose={() => setPaperOpen(false)} /> : null}
 
       {pos.ready && pos.shift.needsOpeningFloat() ? <OpeningFloatDialog onConfirm={pos.setOpeningFloat} /> : null}
 

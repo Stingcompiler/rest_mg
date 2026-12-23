@@ -45,6 +45,8 @@ export interface OrderSnapshot {
   shiftRef: string | null;
   voidReason: string;
   correctsId: string | null;
+  /** When a kitchen ticket of this order was printed at the till (batch 72). */
+  kitchenPrintedAt?: string | null;
   lines: OrderLineSnapshot[];
   payments: PaymentSnapshot[];
 }
@@ -362,6 +364,14 @@ export class Order {
     return { amendment, changes };
   }
 
+  /**
+   * A ticket of this order was printed at the till. Not part of the bill, so a
+   * closed order takes it too: a bill can be paid before its ticket is printed.
+   */
+  markKitchenPrinted(at: string = new Date().toISOString()): void {
+    this.state.kitchenPrintedAt = at;
+  }
+
   canClose(): boolean {
     return this.canBeModified() && this.amountDue() === ZERO && this.lines.some((l) => l.isLive);
   }
@@ -443,6 +453,7 @@ export class Order {
         number: input.number,
         status: 'open',
         sentAt: null,
+        kitchenPrintedAt: null,
         closedAt: null,
         voidReason: '',
         correctsId: original.id,

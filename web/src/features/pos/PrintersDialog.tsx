@@ -71,7 +71,7 @@ export function PrintersDialog({ onClose }: { onClose(): void }) {
                   placeholder="192.168.1.50"
                   maxLength={15}
                   value={form[destination]}
-                  error={wrong(destination) ? i18n.t('pos.printers.wrong') : undefined}
+                  aria-invalid={wrong(destination)}
                   onChange={(event) => {
                     // An Arabic keyboard writes the dots of an address as commas.
                     const address = westernDigits(event.target.value).replace(/[,،٫]/g, '.').trim();
@@ -89,6 +89,8 @@ export function PrintersDialog({ onClose }: { onClose(): void }) {
                 {i18n.t(tested[destination] === 'busy' ? 'pos.printers.testing' : 'pos.printers.test')}
               </Button>
             </div>
+            {/* Below the row: inside the field it would push the button out of line. */}
+            {wrong(destination) ? <p role="alert" className="text-ar-sm text-danger">{i18n.t('pos.printers.wrong')}</p> : null}
             {tested[destination] === 'ok' ? <p role="status" className="text-ar-sm text-success">{i18n.t('pos.printers.answered')}</p> : null}
             {tested[destination] === 'failed' ? <p role="alert" className="text-ar-sm text-danger">{i18n.t('pos.printers.silent')}</p> : null}
           </div>

@@ -12,6 +12,7 @@ import {
   devicesApi,
   profileApi,
   reportsApi,
+  stockApi,
   staffApi,
   transfersApi,
   type NewStaffAccount,
@@ -32,6 +33,24 @@ export function useMe() {
 
 export function useRevenue(params?: { from?: string; to?: string }, options: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: ['revenue', params], queryFn: () => reportsApi.revenue(params), enabled: options.enabled });
+}
+
+export function useStock() {
+  return useQuery({ queryKey: ['stock'], queryFn: stockApi.list });
+}
+
+export function useStockHistory(id: string) {
+  return useQuery({ queryKey: ['stock', id], queryFn: () => stockApi.history(id) });
+}
+
+/** Everything that changes the materials; the caller shows the error where it was typed. */
+export function useStockAction<T>(action: (input: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    meta: INLINE_ERROR,
+    mutationFn: action,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['stock'] }),
+  });
 }
 
 export function useItemSales(params: { from?: string; to?: string } | null) {

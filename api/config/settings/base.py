@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.sync",
     "apps.audit",
     "apps.customers",
+    "apps.stock",
 ]
 
 MIDDLEWARE = [

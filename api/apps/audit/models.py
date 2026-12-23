@@ -55,6 +55,11 @@ class AuditLog(models.Model):
 
         TRANSFER_REVIEWED = "transfer.reviewed", "Transfer checked against the account"
 
+        MATERIAL_CREATED = "material.created", "Material added"
+        MATERIAL_UPDATED = "material.updated", "Material updated"
+        MATERIAL_RETIRED = "material.retired", "Material retired"
+        MATERIAL_STRUCK = "material.struck", "Stock entry struck"
+
         PROFILE_BRANDING = "profile.branding", "Landing page branding changed"
 
     # A monotonic integer pk, unlike the UUIDs used for device-owned records.

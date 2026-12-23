@@ -24,7 +24,7 @@ import { useAuditActors, useAuditLog } from './hooks';
 import type { AuditQuery } from './api';
 
 /** The families a manager actually thinks in, not every leaf action. */
-const ACTION_GROUPS = ['staff', 'item', 'category', 'price', 'delivery', 'transfer'] as const;
+const ACTION_GROUPS = ['staff', 'item', 'category', 'price', 'delivery', 'transfer', 'customer', 'material'] as const;
 
 /** The log is read a screenful at a time; the rest is a click away. */
 const PAGE_SIZE = 50;

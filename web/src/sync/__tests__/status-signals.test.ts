@@ -64,3 +64,21 @@ describe('orders the kitchen has ready', () => {
     expect(result.kitchenReady).toEqual([{ id: 'o-2', number: 'K7-1002' }]);
   });
 });
+
+describe('tables with a bill on another till', () => {
+  const row = { id: 'o-9', table: '5', number: 'K7-1009', cashier: 'سمية' };
+  it('come back, without the bills this device holds itself', async () => {
+    const name = freshDbName();
+    // Closed here a moment ago: the server may still say it is open.
+    await new OrderRepository(name).save(anOrder({ id: 'mine', status: 'closed' }));
+    const server = new FakeServer();
+    server.busyTables = [row, { ...row, id: 'mine' }, { id: 3 }, null];
+    expect((await runSync({ transport: server, dbName: name })).busyTables).toEqual([row]);
+  });
+  it('are not known when the server was not reached, or is an older one', async () => {
+    const server = new FakeServer();
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toEqual([]);
+    server.dropAfter = 0;
+    expect((await runSync({ transport: server, dbName: freshDbName() })).busyTables).toBeUndefined();
+  });
+});

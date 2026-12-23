@@ -25,6 +25,7 @@ export class FakeServer implements SyncTransport {
   profile: unknown = null;
   /** Till orders the kitchen has marked ready. */
   kitchenReady: unknown[] = [];
+  busyTables?: unknown[];
   /** Answer the next push with this HTTP status, as an expired session does. */
   failPushWith: number | null = null;
 
@@ -67,6 +68,7 @@ export class FakeServer implements SyncTransport {
       customers: this.customers,
       pending_deliveries: this.pendingDeliveries,
       kitchen_ready: this.kitchenReady,
+      busy_tables: this.busyTables,
       profile: this.profile,
     };
   }

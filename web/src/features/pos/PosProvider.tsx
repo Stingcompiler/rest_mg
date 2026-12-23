@@ -55,7 +55,13 @@ import {
   getPrintService,
   printKitchenTicket,
   printReceipt,
-  printTicketsInBrowser,
+  PRINTER_SETUP_KEY,
+  dropPrintJobs,
+  printTicketsHere,
+  readPrinterSetup,
+  setPrinterSetup,
+  stuckPrintJobs,
+  type PrinterSetup,
   readKitchenPaper,
   setRestaurantIdentity,
   startPrintPump,
@@ -79,9 +85,15 @@ function currentPrintContext() {
   return buildPrintContext(readLocale(), readNumerals());
 }
 
+// The provider listens; the printing helpers below live outside it.
+let onStuck: (papers: number) => void = () => undefined;
+function reportStuck() {
+  void stuckPrintJobs().then((papers) => onStuck(papers)).catch(() => undefined);
+}
+
 /** Nudge the print queue to drain now rather than waiting for the interval. */
-function kickPrintQueue() {
-  void drainPrintQueue(getPrintService()).catch((error) => console.error('[print] drain', error));
+function kickPrintQueue(now?: number) {
+  void drainPrintQueue(getPrintService(), now).then(reportStuck).catch((error) => console.error('[print] drain', error));
 }
 
 interface PosContextValue {
@@ -129,6 +141,12 @@ interface PosContextValue {
   kitchenUnreached: KitchenHandoffRecord[];
   /** Print them on this device. False when the browser cannot print. */
   printUnreached(): boolean;
+  /** The printers this till reaches inside the Android app (batch 84). */
+  printers: PrinterSetup;
+  setPrinters(setup: PrinterSetup): void;
+  /** Papers a printer has refused and that are still waiting for it. */
+  stuckPapers: number;
+  retryPrinting(): void;
   /** Print the last printed tickets once more (a jam, a cancelled dialog). */
   reprintTickets(): void;
   kitchenPaper: KitchenPaper;
@@ -249,6 +267,8 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [kitchenUnreached, setKitchenUnreached] = useState<KitchenHandoffRecord[]>([]);
+  const [printers, setPrintersState] = useState<PrinterSetup>(() => readPrinterSetup(undefined));
+  const [stuckPapers, setStuckPapers] = useState(0);
   const [kitchenPaper, setKitchenPaperState] = useState<KitchenPaper>('ask');
   const kitchenPaperRef = useRef<KitchenPaper>('ask');
   const lastPrintedRef = useRef<KitchenHandoffRecord[]>([]);
@@ -315,7 +335,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       .markPrinted([...ids], at)
       .catch((error) => console.error('[print] mark printed', error));
     lastPrintedRef.current = rows;
-    return printTicketsInBrowser(rows.map((row) => row.ticket));
+    return printTicketsHere(rows.map((row) => row.ticket));
   }, []);
 
   const refreshUnreached = useCallback(
@@ -329,7 +349,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
   const printUnreached = useCallback(() => printTickets(kitchenUnreached), [kitchenUnreached, printTickets]);
   const reprintTickets = useCallback(() => {
-    printTicketsInBrowser(lastPrintedRef.current.map((row) => row.ticket));
+    printTicketsHere(lastPrintedRef.current.map((row) => row.ticket));
   }, []);
 
   // --- initial load from IndexedDB (no network) -----------------------------
@@ -383,7 +403,38 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
 
   // Drain the print queue in the background — on an interval and on reconnect —
   // so any receipt or ticket left queued by an offline printer eventually goes.
-  useEffect(() => startPrintPump(getPrintService()), []);
+  // It waits for the printers' addresses: the first drain would find none set.
+  useEffect(() => {
+    onStuck = setStuckPapers;
+    let stop: (() => void) | undefined;
+    let left = false;
+    void settingsRepository
+      .get(PRINTER_SETUP_KEY)
+      .catch(() => undefined)
+      .then((stored) => {
+        if (left) return;
+        const setup = readPrinterSetup(stored);
+        setPrinterSetup(setup);
+        setPrintersState(setup);
+        stop = startPrintPump(getPrintService(), { onDrained: reportStuck });
+      });
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, []);
+
+  const setPrinters = useCallback((setup: PrinterSetup) => {
+    setPrinterSetup(setup);
+    setPrintersState(setup);
+    void (async () => {
+      await settingsRepository.set(PRINTER_SETUP_KEY, setup);
+      // A printer taken away will never print what waits for it.
+      for (const destination of ['kitchen', 'cashier'] as const) if (!setup[destination]) await dropPrintJobs(destination);
+      kickPrintQueue(Number.MAX_SAFE_INTEGER);
+    })().catch(reportSaveFailure);
+  }, [reportSaveFailure]);
+  const retryPrinting = useCallback(() => kickPrintQueue(Number.MAX_SAFE_INTEGER), []);
 
   // The sync loop: push the outbox and pull menu deltas on an interval and on
   // reconnect. Its result drives the connection indicator and the unsynced
@@ -621,7 +672,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     const context = currentPrintContext();
     // With a printer of its own the till prints every ticket itself; without
     // one, the ticket is kept until the kitchen screen can have it.
-    const handoff = getPrintService().simulated
+    const handoff = !getPrintService().reaches('kitchen')
       ? { number: order.toSnapshot().number, amendment: sent.amendment, ticket: buildKitchenTicket(order, context, sent) }
       : undefined;
     void afterSave(
@@ -641,7 +692,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         // An amendment prints only what changed: a second copy of the whole
         // order is cooked twice.
         void printKitchenTicket(order, context, sent)
-          .then(kickPrintQueue)
+          .then(() => kickPrintQueue())
           .catch((error) => console.error('[print] kitchen ticket', error));
       },
       reportSaveFailure,
@@ -950,6 +1001,10 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       dismissSaveFailure,
       kitchenUnreached,
       printUnreached,
+      printers,
+      setPrinters,
+      stuckPapers,
+      retryPrinting,
       reprintTickets,
       kitchenPaper,
       setKitchenPaper,
@@ -1005,6 +1060,10 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       dismissSaveFailure,
       kitchenUnreached,
       printUnreached,
+      printers,
+      setPrinters,
+      stuckPapers,
+      retryPrinting,
       reprintTickets,
       kitchenPaper,
       setKitchenPaper,

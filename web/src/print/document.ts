@@ -189,6 +189,20 @@ export function buildKitchenTicket(order: Order, ctx: PrintContext, sent?: Kitch
   return { width: ctx.width ?? 48, dir: ctx.dir, codepage: ctx.codepage, blocks };
 }
 
+/** A test page: the restaurant, which printer, and when. */
+export function buildTestPage(printer: string, ctx: PrintContext): PrintDocument {
+  return {
+    width: ctx.width ?? 48,
+    dir: ctx.dir,
+    blocks: [
+      { kind: 'text', text: ctx.labels.restaurantName, align: 'center', bold: true, size: 2 },
+      { kind: 'divider' },
+      { kind: 'row', primary: printer, secondary: printedAt(ctx) },
+      { kind: 'cut' },
+    ],
+  };
+}
+
 /**
  * The final receipt — printed only once the amount due reaches zero. Full lines
  * with prices, totals, the payments taken, and change due.

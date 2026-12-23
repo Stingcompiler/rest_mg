@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">اوردراك</string>
+    <string name="offline_title">لا يوجد اتصال</string>
+    <string name="offline_body">يحتاج الجهاز إلى الإنترنت في أول تشغيل فقط. بعدها يعمل الكاشير دونه.</string>
+    <string name="offline_retry">أعد المحاولة</string>
+    <string name="old_webview">حدّث تطبيق Android System WebView من المتجر لتعمل الطباعة.</string>
+</resources>

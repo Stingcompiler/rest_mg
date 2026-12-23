@@ -47,9 +47,10 @@ class Shift(BaseModel):
         return f"{self.name or 'shift'} {self.opened_at:%Y-%m-%d}"
 
     def recompute_expected_cash(self) -> int:
-        """Opening float plus every cash payment. Credit is excluded by design."""
+        """Opening float, cash payments, and what moved without a sale. No credit."""
         taken = sum(order.cash_taken_minor for order in self.orders.all())
-        return self.opening_float_minor + taken
+        moved = sum(row.signed_minor for row in self.movements.all())
+        return self.opening_float_minor + taken + moved
 
     def counted_from_rows(self) -> int:
         return sum(row.line_total_minor for row in self.counts.all())
@@ -96,3 +97,41 @@ class CashCount(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.label or self.denomination_minor} × {self.count}"
+
+
+class CashMovement(BaseModel):
+    """Cash that entered or left the drawer without a sale (batch 74).
+
+    Recorded on the till as it happens and pushed with its shift. A cancelled
+    one stays on the record, marked, and counts for nothing.
+    """
+
+    class Kind(models.TextChoices):
+        FUEL = "fuel", "Fuel"
+        GAS = "gas", "Gas"
+        PURCHASES = "purchases", "Purchases"
+        ADVANCE = "advance", "Advance to an employee"
+        EXPENSE = "expense", "Other expense"
+        DEPOSIT = "deposit", "Put in the drawer"
+        SETTLEMENT = "settlement", "A customer's repayment"
+
+    INCOMING = frozenset({Kind.DEPOSIT, Kind.SETTLEMENT})
+
+    shift = models.ForeignKey(Shift, on_delete=models.PROTECT, related_name="movements")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    amount_minor = models.BigIntegerField()
+    note = models.CharField(max_length=240, blank=True)
+    taken_at = models.DateTimeField()
+    is_void = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["taken_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.amount_minor}"
+
+    @property
+    def signed_minor(self) -> int:
+        if self.is_void:
+            return 0
+        return self.amount_minor if self.kind in self.INCOMING else -self.amount_minor

@@ -5,7 +5,8 @@
  *   - the shift cannot close while any order is still open, and
  *   - a cash variance beyond tolerance cannot close without a written reason.
  *
- * Expected cash is the opening float plus every cash payment; credit (آجل) is
+ * Expected cash is the opening float, every cash payment, and what moved in or
+ * out without a sale (batch 74); credit (آجل) is
  * pointedly excluded — a customer's outstanding balance is not money in the
  * drawer, and the shift report says so. The tolerance is expressed in basis
  * points so the whole calculation stays in bigint.
@@ -14,6 +15,7 @@ import { assert, DomainError } from './errors';
 import { newId } from './ids';
 import { absMoney, sumMoney, ZERO, type Money } from './money';
 import { CashCount, type CashCountSnapshot } from './CashCount';
+import { isCashIn, newCashMovement, signedAmount, type CashMovementSnapshot, type NewCashMovement } from './CashMovement';
 import type { Order } from './Order';
 import { WORKING_STATUSES, type PaymentMethod, type ShiftStatus } from './types';
 
@@ -39,6 +41,8 @@ export interface ShiftSnapshot {
   openingFloatConfirmedAt: string | null;
   varianceReason: string;
   counts: CashCountSnapshot[];
+  /** Absent on a shift saved before batch 74. */
+  movements?: CashMovementSnapshot[];
 }
 
 export interface NewShiftInput {
@@ -54,9 +58,10 @@ export interface NewShiftInput {
 export class Shift {
   private readonly orders: Order[] = [];
   private counts: CashCount[] = [];
+  private movements: CashMovementSnapshot[] = [];
 
   private constructor(
-    private state: Omit<ShiftSnapshot, 'counts'>,
+    private state: Omit<ShiftSnapshot, 'counts' | 'movements'>,
     private readonly toleranceBps: bigint,
   ) {}
 
@@ -79,7 +84,7 @@ export class Shift {
   }
 
   static fromSnapshot(snapshot: ShiftSnapshot, toleranceBps: bigint = DEFAULT_TOLERANCE_BPS): Shift {
-    const { counts, ...rest } = snapshot;
+    const { counts, movements, ...rest } = snapshot;
     // A shift saved before the float was asked for is already under way:
     // asking now would only interrupt it.
     const confirmedAt = rest.openingFloatConfirmedAt === undefined ? rest.openedAt : rest.openingFloatConfirmedAt;
@@ -87,6 +92,7 @@ export class Shift {
     // Closed orders are re-attached by the caller so expected cash is correct
     // after a reload; the snapshot carries only the counted rows.
     shift.counts = counts.map((count) => CashCount.fromSnapshot(count));
+    shift.movements = (movements ?? []).map((movement) => ({ ...movement }));
     return shift;
   }
 
@@ -140,7 +146,34 @@ export class Shift {
 
   expectedCash(): Money {
     const cashTaken = sumMoney(this.orders.map((order) => order.cashTakenMinor()));
-    return this.state.openingFloatMinor + cashTaken;
+    return this.state.openingFloatMinor + cashTaken + sumMoney(this.movements.map(signedAmount));
+  }
+
+  /** Cash in or out without a sale. The drawer cannot give what it does not hold. */
+  moveCash(input: NewCashMovement): CashMovementSnapshot {
+    assert(this.state.status === 'open', 'shift_already_closed', 'A closed shift takes no more cash.');
+    const movement = newCashMovement(input);
+    assert(this.expectedCash() + signedAmount(movement) >= 0n, 'drawer_short', 'The drawer does not hold that much.');
+    this.movements.push(movement);
+    return { ...movement };
+  }
+
+  /** Cancel a movement entered by mistake. It stays on the record. */
+  voidMovement(id: string): void {
+    assert(this.state.status === 'open', 'shift_already_closed', 'A closed shift cannot change.');
+    const movement = this.movements.find((row) => row.id === id && !row.isVoid);
+    if (!movement) return;
+    assert(movement.kind !== 'settlement', 'movement_locked', 'A repayment is on the customer account already.');
+    assert(this.expectedCash() - signedAmount(movement) >= 0n, 'drawer_short', 'That money has already been taken out.');
+    movement.isVoid = true;
+  }
+
+  cashIn(): Money {
+    return sumMoney(this.movements.filter((row) => !row.isVoid && isCashIn(row.kind)).map((row) => row.amountMinor));
+  }
+
+  cashOut(): Money {
+    return sumMoney(this.movements.filter((row) => !row.isVoid && !isCashIn(row.kind)).map((row) => row.amountMinor));
   }
 
   /**
@@ -230,6 +263,10 @@ export class Shift {
   }
 
   toSnapshot(): ShiftSnapshot {
-    return { ...this.state, counts: this.counts.map((count) => count.toSnapshot()) };
+    return {
+      ...this.state,
+      counts: this.counts.map((count) => count.toSnapshot()),
+      movements: this.movements.map((movement) => ({ ...movement })),
+    };
   }
 }

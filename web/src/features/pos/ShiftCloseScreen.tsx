@@ -189,6 +189,9 @@ export function ShiftCloseScreen() {
           {shift.openingFloatMinor > 0n ? (
             <AmountRow label={i18n.t('pos.shift.openingFloat')} amount={i18n.money(shift.openingFloatMinor)} />
           ) : null}
+          {/* What moved without a sale, so the expected figure adds up on screen (batch 74). */}
+          {shift.cashIn() > 0n ? <AmountRow label={i18n.t('pos.drawer.in')} amount={i18n.money(shift.cashIn())} /> : null}
+          {shift.cashOut() > 0n ? <AmountRow label={i18n.t('pos.drawer.out')} amount={i18n.money(-shift.cashOut())} /> : null}
           <AmountRow label={i18n.t('pos.shift.expectedCash')} amount={i18n.money(expected)} />
 
           {/* Short or over, the difference is shown and — beyond tolerance —

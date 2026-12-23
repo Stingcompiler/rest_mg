@@ -84,6 +84,16 @@ export function buildPrintContext(locale: Locale, numerals: Numerals): PrintCont
         wallet: t('pos.payment.wallet'),
         credit: t('pos.payment.credit'),
       },
+      openingFloat: t('pos.shift.openingFloat'),
+      movement: {
+        fuel: t('drawer.kind.fuel'),
+        gas: t('drawer.kind.gas'),
+        purchases: t('drawer.kind.purchases'),
+        advance: t('drawer.kind.advance'),
+        expense: t('drawer.kind.expense'),
+        deposit: t('drawer.kind.deposit'),
+        settlement: t('drawer.kind.settlement'),
+      },
     },
   };
 }

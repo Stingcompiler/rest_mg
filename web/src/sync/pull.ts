@@ -70,7 +70,12 @@ export async function pullMenu(
     isActive: customer.is_active,
     updatedAt: syncedAt,
   }));
-  await new CustomerRepository(dbName).applyPull(customers);
+  const customerRepository = new CustomerRepository(dbName);
+  await customerRepository.applyPull(customers);
+  if (response.customer_balances) {
+    const rows = response.customer_balances as { id: string; balance_minor: string }[];
+    await customerRepository.applyBalances(new Map(rows.map((row) => [row.id, row.balance_minor])));
+  }
 
   // The restaurant's name and contact details, for the receipt. Present only
   // when the profile changed since the cursor; otherwise the stored one stands.

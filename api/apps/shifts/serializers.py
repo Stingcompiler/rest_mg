@@ -3,7 +3,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.core.fields import MoneyField
-from apps.shifts.models import CashCount, Shift
+from apps.shifts.models import CashCount, CashMovement, Shift
 
 
 class CashCountSerializer(serializers.Serializer):
@@ -28,6 +28,20 @@ class CashCountSerializer(serializers.Serializer):
         return attrs
 
 
+class CashMovementSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=CashMovement.Kind.choices)
+    amount_minor = MoneyField()
+    note = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")
+    taken_at = serializers.DateTimeField()
+    is_void = serializers.BooleanField(required=False, default=False)
+
+    def validate_amount_minor(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("A movement must be a positive amount.")
+        return value
+
+
 class ShiftReadSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     name = serializers.CharField(read_only=True)
@@ -42,7 +56,8 @@ class ShiftReadSerializer(serializers.Serializer):
     variance_reason = serializers.CharField(read_only=True)
     synced_at = serializers.DateTimeField(read_only=True, allow_null=True)
     counts = CashCountSerializer(many=True, read_only=True)
+    movements = CashMovementSerializer(many=True, read_only=True)
 
     @staticmethod
     def queryset():
-        return Shift.objects.prefetch_related("counts", "orders__payments")
+        return Shift.objects.prefetch_related("counts", "movements", "orders__payments")

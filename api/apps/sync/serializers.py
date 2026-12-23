@@ -6,10 +6,11 @@ from rest_framework import serializers
 
 from apps.catalog.serializers import AvailabilityChangeSerializer, PriceChangeSerializer
 from apps.core.fields import MoneyField
+from apps.customers.models import CustomerSettlement
 from apps.orders.models import Order
 from apps.orders.serializers import OrderLineSerializer, PaymentSerializer
 from apps.shifts.models import Shift
-from apps.shifts.serializers import CashCountSerializer
+from apps.shifts.serializers import CashCountSerializer, CashMovementSerializer
 
 
 class OrderPushSerializer(serializers.Serializer):
@@ -108,6 +109,8 @@ class ShiftPushSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(required=False)
     updated_at = serializers.DateTimeField(required=False)
     counts = CashCountSerializer(many=True)
+    # Absent from a till that has not updated yet.
+    movements = CashMovementSerializer(many=True, required=False, default=list)
 
     def validate(self, attrs):
         if attrs["status"] != Shift.Status.CLOSED:
@@ -137,11 +140,38 @@ class ShiftPushSerializer(serializers.Serializer):
         return attrs
 
 
+class SettlementPushSerializer(serializers.Serializer):
+    """A customer's repayment, taken at the till (batch 74).
+
+    Never refused for being more than the balance: the money is already in the
+    drawer, and the till may have been offline while the balance moved.
+    """
+
+    id = serializers.UUIDField()
+    customer_id = serializers.UUIDField()
+    amount_minor = MoneyField()
+    method = serializers.ChoiceField(choices=CustomerSettlement.Method.choices)
+    reference = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    received_by_name = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    shift_ref = serializers.UUIDField(required=False, allow_null=True)
+    taken_at = serializers.DateTimeField()
+    created_at = serializers.DateTimeField(required=False)
+    updated_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if attrs["amount_minor"] <= 0:
+            raise serializers.ValidationError({"amount_minor": "A repayment must be a positive amount."})
+        if attrs["method"] != CustomerSettlement.Method.CASH and not attrs["reference"].strip():
+            raise serializers.ValidationError({"reference": f"A {attrs['method']} repayment must carry a reference."})
+        return attrs
+
+
 RECORD_SERIALIZERS = {
     "order": OrderPushSerializer,
     "shift": ShiftPushSerializer,
     "price_change": PriceChangeSerializer,
     "availability": AvailabilityChangeSerializer,
+    "settlement": SettlementPushSerializer,
 }
 
 

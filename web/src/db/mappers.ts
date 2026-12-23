@@ -227,6 +227,7 @@ export function shiftToRecord(shift: Shift, existing?: ShiftRecord): ShiftRecord
     updatedAt: now(),
     syncedAt: null,
     counts: snapshot.counts.map(cashCountToRecord),
+    movements: (snapshot.movements ?? []).map((row) => ({ ...row, amountMinor: fromMinor(row.amountMinor) })),
   };
 }
 
@@ -245,6 +246,7 @@ export function shiftRecordToSnapshot(record: ShiftRecord): ShiftSnapshot {
       record.openingFloatConfirmedAt === undefined ? record.openedAt : record.openingFloatConfirmedAt,
     varianceReason: record.varianceReason,
     counts: record.counts.map(cashCountRecordToSnapshot),
+    movements: (record.movements ?? []).map((row) => ({ ...row, amountMinor: toMinor(row.amountMinor) })),
   };
 }
 

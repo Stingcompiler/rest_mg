@@ -63,6 +63,9 @@ class CustomerSettlement(BaseModel):
     taken_at = models.DateTimeField()
     # Who took the money, as a name snapshot — the same approach the orders use,
     # so the record still reads correctly after an account is renamed or closed.
+    # The till's shift that took it, when a till did (batch 74). A plain id: the
+    # shift itself reaches the server only when it closes.
+    shift_ref = models.UUIDField(null=True, blank=True, db_index=True)
     received_by_name = models.CharField(max_length=80, blank=True)
 
     class Meta:

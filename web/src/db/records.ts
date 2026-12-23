@@ -30,7 +30,7 @@ export type OrderStatus = 'open' | 'parked' | 'sent' | 'closed' | 'void';
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
 export type PaymentMethod = 'cash' | 'bank' | 'wallet' | 'credit';
 export type ShiftStatus = 'open' | 'closed';
-export type SyncableType = 'order' | 'shift' | 'price_change' | 'availability';
+export type SyncableType = 'order' | 'shift' | 'price_change' | 'availability' | 'settlement';
 
 export interface OrderLineRecord {
   id: string;
@@ -171,6 +171,32 @@ export interface ShiftRecord {
   updatedAt: IsoTimestamp;
   syncedAt: IsoTimestamp | null;
   counts: CashCountRecord[];
+  /** Absent on shifts saved before batch 74. */
+  movements?: CashMovementRecord[];
+}
+
+export interface CashMovementRecord {
+  id: string;
+  kind: 'fuel' | 'gas' | 'purchases' | 'advance' | 'expense' | 'deposit' | 'settlement';
+  amountMinor: MoneyString;
+  note: string;
+  takenAt: IsoTimestamp;
+  isVoid: boolean;
+}
+
+/** A customer's repayment taken at the till. Lives in the outbox until the server has it. */
+export interface SettlementRecord {
+  id: string;
+  customerId: string;
+  customerName: string;
+  amountMinor: MoneyString;
+  method: 'cash' | 'bank' | 'wallet';
+  reference: string;
+  receivedByName: string;
+  shiftRef: string | null;
+  takenAt: IsoTimestamp;
+  createdAt: IsoTimestamp;
+  updatedAt: IsoTimestamp;
 }
 
 export interface UserRecord {
@@ -243,7 +269,7 @@ export interface OutboxRecord {
   id: string;
   type: SyncableType;
   recordId: string;
-  payload: OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord;
+  payload: OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord | SettlementRecord;
   /** Fresh on every enqueue, so an answer from the server can be matched to
    *  the snapshot it was for. Rows queued before it existed have none, and
    *  still match themselves. */
@@ -263,4 +289,6 @@ export interface CustomerRecord {
   phone: string;
   isActive: boolean;
   updatedAt: string;
+  /** What they owe, as of the last sync and this till's own sales since. */
+  balanceMinor?: MoneyString;
 }

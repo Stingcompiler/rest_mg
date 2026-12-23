@@ -32,7 +32,10 @@ jobs:
       - run: npm run guardrails
       - run: npm run lint:ui
       - run: npm test
-      - run: npm run build
+      # The build downloads the fonts from Google, which now and then answers with
+      # an address next/font cannot read, and the build stops with "Cannot read
+      # properties of null". The code is fine: try again before failing (batch 74).
+      - run: npm run build || (sleep 20 && npm run build) || (sleep 60 && npm run build)
       - uses: actions/upload-artifact@v4
         with:
           name: web-out

@@ -6,7 +6,7 @@
  * one another, and the delivery badge sat on the next icon. The bar keeps the
  * destinations a sale moves between, and the rest open from "more".
  */
-export type RailTarget = 'order' | 'orders' | 'deliveries' | 'menu' | 'reports' | 'sync' | 'shift';
+export type RailTarget = 'order' | 'orders' | 'deliveries' | 'menu' | 'reports' | 'sync' | 'drawer' | 'shift';
 
 /** Rail order, top to bottom. */
 export const RAIL_TARGETS: readonly RailTarget[] = [
@@ -16,6 +16,7 @@ export const RAIL_TARGETS: readonly RailTarget[] = [
   'menu',
   'reports',
   'sync',
+  'drawer',
   'shift',
 ];
 

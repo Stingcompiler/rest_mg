@@ -18,6 +18,7 @@ from apps.accounts.models import Device
 from apps.accounts.permissions import IsSyncPrincipal
 from apps.catalog.models import Category, MenuItem
 from apps.core.scoping import in_branch_or_shared
+from apps.customers.balances import outstanding
 from apps.customers.models import Customer
 from apps.orders.models import Order
 from apps.orders.pickups import maybe_expire_pickups
@@ -132,6 +133,9 @@ class SyncViewSet(viewsets.ViewSet):
             items = items.filter(in_branch_or_shared(branch_id))
             profiles = profiles.filter(in_branch_or_shared(branch_id))
             customers = customers.filter(in_branch_or_shared(branch_id))
+        # Every balance on every pull, not only the changed customers': a sale or a
+        # repayment moves a balance without touching the customer's own row.
+        balances = outstanding(customers)
 
         if since is not None:
             categories = categories.filter(server_updated_at__gt=since)
@@ -187,6 +191,10 @@ class SyncViewSet(viewsets.ViewSet):
                     "server_updated_at": c.server_updated_at,
                 }
                 for c in customers
+            ],
+            "customer_balances": [
+                {"id": str(customer_id), "balance_minor": str(balance)}
+                for customer_id, balance in balances.items()
             ],
             "profile": (
                 RestaurantProfileSerializer(profiles.first()).data if profiles.exists() else None

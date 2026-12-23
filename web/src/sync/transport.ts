@@ -57,6 +57,8 @@ export interface PullResponse {
   items: unknown[];
   /** Optional so an older server that does not send them still works. */
   customers?: unknown[];
+  /** Every customer whose balance is not zero. */
+  customer_balances?: unknown[];
   pending_deliveries?: unknown[];
   /** Till orders the kitchen has marked ready. Optional for an older server. */
   kitchen_ready?: unknown[];

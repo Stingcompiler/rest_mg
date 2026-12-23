@@ -16,6 +16,7 @@ import type {
   OrderRecord,
   PaymentRecord,
   PriceChangeRecord,
+  SettlementRecord,
   ShiftRecord,
   SyncableType,
 } from '@/db';
@@ -128,6 +129,14 @@ function shiftToServer(shift: ShiftRecord) {
     variance_reason: shift.varianceReason,
     created_at: shift.createdAt,
     updated_at: shift.updatedAt,
+    movements: (shift.movements ?? []).map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      amount_minor: row.amountMinor,
+      note: row.note,
+      taken_at: row.takenAt,
+      is_void: row.isVoid,
+    })),
     counts: shift.counts.map((count) => ({
       id: count.id,
       denomination_minor: count.denominationMinor,
@@ -163,11 +172,27 @@ function availabilityToServer(change: AvailabilityChangeRecord) {
   };
 }
 
+function settlementToServer(settlement: SettlementRecord) {
+  return {
+    id: settlement.id,
+    customer_id: settlement.customerId,
+    amount_minor: settlement.amountMinor,
+    method: settlement.method,
+    reference: settlement.reference,
+    received_by_name: settlement.receivedByName,
+    shift_ref: settlement.shiftRef,
+    taken_at: settlement.takenAt,
+    created_at: settlement.createdAt,
+    updated_at: settlement.updatedAt,
+  };
+}
+
 const SERIALIZERS = {
   order: orderToServer,
   shift: shiftToServer,
   price_change: priceChangeToServer,
   availability: availabilityToServer,
+  settlement: settlementToServer,
 } as const;
 
 export function recordToServerPayload(type: SyncableType, payload: unknown): Record<string, unknown> {

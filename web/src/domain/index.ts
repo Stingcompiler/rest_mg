@@ -23,5 +23,14 @@ export { MenuItem, type MenuItemSnapshot } from './MenuItem';
 export { Order, type OrderSnapshot, type NewOrderInput, type KitchenChange, type KitchenSend } from './Order';
 export { CartSession } from './CartSession';
 export { CashCount, type CashCountSnapshot } from './CashCount';
+export {
+  CASH_OUT_KINDS,
+  isCashIn,
+  needsNote,
+  signedAmount,
+  type CashMovementKind,
+  type CashMovementSnapshot,
+  type NewCashMovement,
+} from './CashMovement';
 export { Shift, type ShiftSnapshot, type NewShiftInput, type ShiftBlockingReason } from './Shift';
 export { User, type UserSnapshot, type Action } from './User';

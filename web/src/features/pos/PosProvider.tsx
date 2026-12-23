@@ -25,6 +25,7 @@ import {
   pendingCount,
   settingsRepository,
   shiftRepository,
+  customerRepository,
   type KitchenHandoffRecord,
 } from '@/db';
 import { keepStorage } from '@/lib/keepStorage';
@@ -39,6 +40,7 @@ import {
   newId,
   type KitchenSend,
   type NewPaymentInput,
+  type NewCashMovement,
   type Money,
   type OrderType,
 } from '@/domain';
@@ -63,6 +65,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { seedCategories, seedItems } from './seed-data';
 import { afterSave } from './durableStep';
 import { loadMenu, shouldSeedDemoMenu, type PosMenuCategory } from './menuLoad';
+import { recordSettlement, type TillSettlement } from './settlement';
 import { closeShiftOnDevice } from './shiftClose';
 import { nextOrderNumber as nextDeviceOrderNumber } from './orderNumber';
 
@@ -169,6 +172,12 @@ interface PosContextValue {
   setVarianceReason(reason: string): void;
   /** What the drawer held when the shift started; asked once per shift. */
   setOpeningFloat(amountMinor: Money): Promise<void>;
+  /** Cash out of the drawer, or into it, without a sale (batch 74). */
+  moveCash(input: NewCashMovement): Promise<void>;
+  /** Cancel a movement entered by mistake; it stays on the shift, marked. */
+  voidMovement(id: string): Promise<void>;
+  /** A customer repaying what they owe, at the till. */
+  settleDebt(input: TillSettlement): Promise<void>;
   closeShift(): Promise<void>;
 }
 
@@ -636,6 +645,12 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     // Durability before the caller navigates or prints: await both writes.
     await orderRepository.save(orderToRecord(order));
     await shiftRepository.save(shiftToRecord(shift));
+    // What they owe grows now, so a repayment a minute later is not refused.
+    for (const payment of order.toSnapshot().payments) {
+      if (payment.method === 'credit' && payment.customerId) {
+        await customerRepository.adjustBalance(payment.customerId, payment.amountMinor).catch(reportSaveFailure);
+      }
+    }
     // Persist-before-print again: the order is saved above; the receipt is then
     // queued durably. A print failure is caught here and never blocks the close.
     try {
@@ -654,7 +669,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     // good connection. If the line is down this is a no-op and the outbox
     // keeps them safely, exactly as before.
     syncNow();
-  }, [bump, refreshPending, syncNow]);
+  }, [bump, refreshPending, reportSaveFailure, syncNow]);
 
   const resumeOrder = useCallback(
     (orderId: string) => {
@@ -803,6 +818,41 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     [bump, refreshPending],
   );
 
+  // All three are awaited: the drawer's count is only as good as what is saved.
+  const moveCash = useCallback(
+    async (input: NewCashMovement) => {
+      const shift = shiftRef.current;
+      if (!shift) return;
+      shift.moveCash(input);
+      bump();
+      await shiftRepository.save(shiftToRecord(shift)).catch(reportSaveFailure);
+    },
+    [bump, reportSaveFailure],
+  );
+
+  const voidMovement = useCallback(
+    async (id: string) => {
+      const shift = shiftRef.current;
+      if (!shift) return;
+      shift.voidMovement(id);
+      bump();
+      await shiftRepository.save(shiftToRecord(shift)).catch(reportSaveFailure);
+    },
+    [bump, reportSaveFailure],
+  );
+
+  const settleDebt = useCallback(
+    async (input: TillSettlement) => {
+      const shift = shiftRef.current;
+      if (!shift) return;
+      await recordSettlement(shift, input, { shifts: shiftRepository, customers: customerRepository });
+      bump();
+      void refreshPending();
+      syncNow();
+    },
+    [bump, refreshPending, syncNow],
+  );
+
   const closeShift = useCallback(async () => {
     const shift = shiftRef.current;
     if (!shift) return;
@@ -869,6 +919,9 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       setLumpAmount,
       setVarianceReason,
       setOpeningFloat,
+      moveCash,
+      voidMovement,
+      settleDebt,
       closeShift,
     }),
     // `version` changes on every mutation, giving the context value a new

@@ -114,6 +114,7 @@ class CashMovement(BaseModel):
         EXPENSE = "expense", "Other expense"
         DEPOSIT = "deposit", "Put in the drawer"
         SETTLEMENT = "settlement", "A customer's repayment"
+        REFUND = "refund", "Given back to a customer"
 
     INCOMING = frozenset({Kind.DEPOSIT, Kind.SETTLEMENT})
 

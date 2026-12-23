@@ -18,6 +18,7 @@ import type {
   MenuItemRecord,
   OptionRecord,
   OptionsRecord,
+  RefundRecord,
   OrderLineRecord,
   OrderRecord,
   PaymentRecord,
@@ -32,6 +33,7 @@ import {
   type MenuItemSnapshot,
   type MenuOption,
   type MenuOptions,
+  type RefundSnapshot,
   type OrderLineSnapshot,
   type OrderSnapshot,
   type PaymentSnapshot,
@@ -171,6 +173,33 @@ export function orderToRecord(order: Order, existing?: OrderRecord): OrderRecord
     syncedAt: null,
     lines: snapshot.lines.map(lineToRecord),
     payments: snapshot.payments.map(paymentToRecord),
+    ...(snapshot.refunds?.length ? { refunds: snapshot.refunds.map((refund) => refundToRecord(refund, snapshot)) } : {}),
+  };
+}
+
+export function refundToRecord(refund: RefundSnapshot, order: { id: string; number: string }): RefundRecord {
+  return {
+    ...refund,
+    orderId: order.id,
+    orderNumber: order.number,
+    amountMinor: fromMinor(refund.amountMinor),
+    createdAt: refund.takenAt,
+    updatedAt: refund.takenAt,
+  };
+}
+
+function refundRecordToSnapshot(record: RefundRecord): RefundSnapshot {
+  return {
+    id: record.id,
+    amountMinor: toMinor(record.amountMinor),
+    method: record.method,
+    reference: record.reference,
+    customerId: record.customerId,
+    reason: record.reason,
+    lines: record.lines,
+    byName: record.byName,
+    shiftRef: record.shiftRef,
+    takenAt: record.takenAt,
   };
 }
 
@@ -195,6 +224,7 @@ export function orderRecordToSnapshot(record: OrderRecord): OrderSnapshot {
     kitchenPrintedAt: record.kitchenPrintedAt ?? null,
     lines: record.lines.map((line) => lineRecordToSnapshot(line, record.sentAt !== null)),
     payments: record.payments.map(paymentRecordToSnapshot),
+    ...(record.refunds ? { refunds: record.refunds.map(refundRecordToSnapshot) } : {}),
   };
 }
 

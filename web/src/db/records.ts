@@ -30,7 +30,7 @@ export type OrderStatus = 'open' | 'parked' | 'sent' | 'closed' | 'void';
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
 export type PaymentMethod = 'cash' | 'bank' | 'wallet' | 'credit';
 export type ShiftStatus = 'open' | 'closed';
-export type SyncableType = 'order' | 'shift' | 'price_change' | 'availability' | 'settlement';
+export type SyncableType = 'order' | 'shift' | 'price_change' | 'availability' | 'settlement' | 'refund';
 
 export interface OrderLineRecord {
   id: string;
@@ -93,6 +93,8 @@ export interface OrderRecord {
   syncedAt: IsoTimestamp | null;
   lines: OrderLineRecord[];
   payments: PaymentRecord[];
+  /** Given back after it closed (batch 81). Sent on their own, not with the bill. */
+  refunds?: RefundRecord[];
 }
 
 export interface CategoryRecord {
@@ -193,7 +195,7 @@ export interface ShiftRecord {
 
 export interface CashMovementRecord {
   id: string;
-  kind: 'fuel' | 'gas' | 'purchases' | 'advance' | 'expense' | 'deposit' | 'settlement';
+  kind: 'fuel' | 'gas' | 'purchases' | 'advance' | 'expense' | 'deposit' | 'settlement' | 'refund';
   amountMinor: MoneyString;
   note: string;
   takenAt: IsoTimestamp;
@@ -209,6 +211,23 @@ export interface SettlementRecord {
   method: 'cash' | 'bank' | 'wallet';
   reference: string;
   receivedByName: string;
+  shiftRef: string | null;
+  takenAt: IsoTimestamp;
+  createdAt: IsoTimestamp;
+  updatedAt: IsoTimestamp;
+}
+
+export interface RefundRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  amountMinor: MoneyString;
+  method: PaymentMethod;
+  reference: string;
+  customerId: string | null;
+  reason: string;
+  lines: { lineId: string; nameAr: string; qty: number }[];
+  byName: string;
   shiftRef: string | null;
   takenAt: IsoTimestamp;
   createdAt: IsoTimestamp;
@@ -285,7 +304,7 @@ export interface OutboxRecord {
   id: string;
   type: SyncableType;
   recordId: string;
-  payload: OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord | SettlementRecord;
+  payload: OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord | SettlementRecord | RefundRecord;
   /** Fresh on every enqueue, so an answer from the server can be matched to
    *  the snapshot it was for. Rows queued before it existed have none, and
    *  still match themselves. */

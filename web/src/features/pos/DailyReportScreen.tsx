@@ -7,14 +7,17 @@
  * revenue, the same distinction the shift close and the server report make.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Cloud, CloudOff, Printer } from 'lucide-react';
+import { BarChart3, Cloud, CloudOff, Printer, Undo2 } from 'lucide-react';
 
-import { AppHeader, BarChart, Button, EmptyState, KpiCard, KpiStrip, LoadingList, Numeric, Pager } from '@/components';
+import { AppHeader, BarChart, Button, EmptyState, KpiCard, KpiStrip, LoadingList, Numeric, Pager, TextField } from '@/components';
 import { hydrateOrder, openDatabase, orderRepository, rejectedEntries, toMinor, type OrderRecord } from '@/db';
 import { TIME_ZONE, formatDate, formatTime, useI18n } from '@/i18n';
 import { clampOffset, pageLocal } from '@/lib/paging';
 import { buildPrintContext, printReceiptToPaper } from '@/print';
+import { digitsOnly } from '@/lib/digits';
 import { PosRail } from './PosRail';
+import { usePos } from './PosProvider';
+import { RefundDialog } from './RefundDialog';
 
 /**
  * Reprints, a page at a time.
@@ -36,6 +39,8 @@ interface ReportData {
   credit: bigint;
   orderCount: number;
   gross: bigint;
+  /** Given back today, whichever day the bill is from (batch 81). */
+  refunded: bigint;
   byHour: { hour: string; total: bigint }[];
   topItems: { name: string; qty: number; total: bigint }[];
 }
@@ -72,6 +77,16 @@ function computeReport(orders: OrderRecord[]): ReportData {
     }
   }
 
+  // The takings are what stayed: money given back today comes off today.
+  let refunded = 0n;
+  for (const refund of orders.flatMap((order) => order.refunds ?? [])) {
+    if (formatDate(new Date(refund.takenAt)) !== today) continue;
+    const amount = toMinor(refund.amountMinor);
+    refunded += amount;
+    if (refund.method === 'credit') credit -= amount;
+    else collected -= amount;
+  }
+
   const byHour = [...hourTotals.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([hour, total]) => ({ hour, total }));
@@ -80,7 +95,12 @@ function computeReport(orders: OrderRecord[]): ReportData {
     .sort((a, b) => (b.total > a.total ? 1 : -1))
     .slice(0, 5);
 
-  return { collected, credit, orderCount: closedToday.length, gross, byHour, topItems };
+  return { collected, credit, orderCount: closedToday.length, gross, refunded, byHour, topItems };
+}
+
+function isAllRefunded(record: OrderRecord): boolean {
+  const given = (record.refunds ?? []).reduce((sum, row) => sum + toMinor(row.amountMinor), 0n);
+  return given >= toMinor(record.totalMinor);
 }
 
 export function DailyReportScreen() {
@@ -89,6 +109,12 @@ export function DailyReportScreen() {
   // The bills themselves, kept so one can be reprinted. A customer often asks
   // for the paper after the drawer has already closed.
   const [closed, setClosed] = useState<OrderRecord[]>([]);
+  // Every bill still on this device, so yesterday's can be found by its number.
+  const [older, setOlder] = useState<OrderRecord[]>([]);
+  const [search, setSearch] = useState('');
+  const [refunding, setRefunding] = useState<OrderRecord | null>(null);
+  const [loads, setLoads] = useState(0);
+  const pos = usePos();
   const [printNote, setPrintNote] = useState<string | null>(null);
   // Refused by the server, as distinct from waiting for a network: one clears
   // itself, the other never will.
@@ -100,6 +126,7 @@ export function DailyReportScreen() {
     void orderRepository.listByStatus('closed').then((orders) => {
       if (cancelled) return;
       setData(computeReport(orders));
+      setOlder(orders);
       const today = formatDate(new Date());
       setClosed(
         orders
@@ -126,7 +153,7 @@ export function DailyReportScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loads]);
 
   // Rebuild the bill from its stored record and hand it to the browser's
   // printer. This is the same receipt document the thermal printer renders, so
@@ -150,6 +177,12 @@ export function DailyReportScreen() {
   }, [data]);
 
   const averageTicket = data && data.orderCount > 0 ? data.gross / BigInt(data.orderCount) : 0n;
+  const wanted = digitsOnly(search);
+  const receipts = wanted
+    ? older
+        .filter((record) => digitsOnly(record.number.split('-').pop() ?? '').includes(wanted))
+        .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
+    : closed;
   const unsyncedToday = closed.filter((record) => record.syncedAt === null).length;
 
   return (
@@ -174,7 +207,7 @@ export function DailyReportScreen() {
             <div className="flex flex-col gap-14">
               {/* One ledger band, as on the manager's overview (batch 40). */}
               <KpiStrip columns={4}>
-                <KpiCard lead label={i18n.t('pos.report.collected')} value={i18n.money(data.collected)} unit={i18n.t('landing.currency')} tone="success" zero={data.collected === 0n} zeroLabel={i18n.t('manager.dashboard.nothingYet')} />
+                <KpiCard lead label={i18n.t('pos.report.collected')} value={i18n.money(data.collected)} unit={i18n.t('landing.currency')} tone="success" sub={data.refunded > 0n ? i18n.t('pos.report.afterRefunds', { amount: i18n.money(data.refunded) }) : undefined} zero={data.collected === 0n} zeroLabel={i18n.t('manager.dashboard.nothingYet')} />
                 <KpiCard label={i18n.t('pos.report.orderCount')} value={i18n.int(data.orderCount)} zero={data.orderCount === 0} zeroLabel={i18n.t('manager.dashboard.nothingYet')} />
                 <KpiCard label={i18n.t('pos.report.averageTicket')} value={i18n.money(averageTicket)} unit={i18n.t('landing.currency')} zero={averageTicket === 0n} zeroLabel={i18n.t('manager.dashboard.nothingYet')} />
                 <KpiCard wide label={i18n.t('pos.report.credit')} value={i18n.money(data.credit)} unit={i18n.t('landing.currency')} tone="credit" zero={data.credit === 0n} zeroLabel={i18n.t('manager.dashboard.nothingYet')} />
@@ -216,48 +249,83 @@ export function DailyReportScreen() {
                     ? i18n.t('pos.report.unsynced', { count: i18n.int(unsyncedToday) })
                     : i18n.t('pos.report.allSynced')}
               </div>
-
-              {/* Reprint — a customer asking for paper after the fact. */}
-              <div className="flex flex-col gap-10 rounded-lg border border-line bg-surface p-18">
-                <div className="flex items-baseline justify-between gap-12">
-                  <span className="text-ar-md text-text-muted">{i18n.t('pos.report.receipts')}</span>
-                  <span className="text-ar-sm text-text-muted">{i18n.t('pos.report.receiptsHint')}</span>
-                </div>
-                {printNote ? (
-                  <div role="status" aria-live="polite" className="rounded-md bg-surface-2 px-12 py-8 text-ar-sm text-text-muted">
-                    {printNote}
-                  </div>
-                ) : null}
-                {closed.length === 0 ? (
-                  <span className="text-ar-base text-text-muted">{i18n.t('pos.report.noClosedOrders')}</span>
-                ) : (
-                  <div className="flex flex-col gap-8">
-                    {pageLocal(closed, RECEIPTS_PER_PAGE, receiptOffset).results.map((record) => (
-                      <div key={record.id} className="flex items-center gap-12 rounded-md bg-surface-2 px-12 py-10">
-                        <span dir="ltr"><Numeric className="text-num-base font-semibold">{record.number}</Numeric></span>
-                        <span className="flex-1 truncate text-ar-sm text-text-muted">
-                          {record.closedAt ? formatTime(new Date(record.closedAt)) : ''}
-                        </span>
-                        <Numeric className="text-num-base">{i18n.money(toMinor(record.totalMinor))}</Numeric>
-                        <Button variant="secondary" onClick={() => printReceipt(record)}>
-                          <span className="flex items-center gap-6">
-                            <Printer size={16} />
-                            {i18n.t('pos.report.print')}
-                          </span>
-                        </Button>
-                      </div>
-                    ))}
-                    <Pager
-                      window={pageLocal(closed, RECEIPTS_PER_PAGE, receiptOffset).window}
-                      onOffset={setReceiptOffset}
-                    />
-                  </div>
-                )}
-              </div>
             </div>
           )}
+
+          {data ? (
+            // Reprint, or give money back: on a morning with no sale yet, too.
+            <div className="mt-14 flex flex-col gap-10 rounded-lg border border-line bg-surface p-18">
+              <div className="flex items-baseline justify-between gap-12">
+                <span className="text-ar-md text-text-muted">{i18n.t('pos.report.receipts')}</span>
+                <span className="text-ar-sm text-text-muted">{i18n.t('pos.report.receiptsHint')}</span>
+              </div>
+              {printNote ? (
+                <div role="status" aria-live="polite" className="rounded-md bg-surface-2 px-12 py-8 text-ar-sm text-text-muted">
+                  {printNote}
+                </div>
+              ) : null}
+              <TextField
+                label={i18n.t('pos.report.findBill')}
+                requirement="optional"
+                inputMode="numeric"
+                dir="ltr"
+                value={search}
+                onChange={(event) => {
+                  setSearch(digitsOnly(event.target.value).slice(0, 8));
+                  setReceiptOffset(0);
+                }}
+              />
+              {receipts.length === 0 ? (
+                <span className="text-ar-base text-text-muted">{i18n.t(wanted ? 'pos.report.noSuchBill' : 'pos.report.noClosedOrders')}</span>
+              ) : (
+                <div className="flex flex-col gap-8">
+                  {pageLocal(receipts, RECEIPTS_PER_PAGE, receiptOffset).results.map((record) => (
+                    <div key={record.id} className="flex flex-wrap items-center gap-x-12 gap-y-8 rounded-md bg-surface-2 px-12 py-10">
+                      <span dir="ltr"><Numeric className="text-num-base font-semibold">{record.number}</Numeric></span>
+                      <span className="flex-1 truncate text-ar-sm text-text-muted">
+                        {record.closedAt ? `${wanted ? `${formatDate(new Date(record.closedAt))} ` : ''}${formatTime(new Date(record.closedAt))}` : ''}
+                      </span>
+                      <Numeric className="text-num-base">{i18n.money(toMinor(record.totalMinor))}</Numeric>
+                      {record.refunds?.length ? (
+                        <span className="text-ar-sm text-danger">
+                          {i18n.t('pos.refund.given', { amount: i18n.money(record.refunds.reduce((sum, row) => sum + toMinor(row.amountMinor), 0n)) })}
+                        </span>
+                      ) : null}
+                      <Button variant="secondary" onClick={() => printReceipt(record)}>
+                        <span className="flex items-center gap-6">
+                          <Printer size={16} />
+                          {i18n.t('pos.report.print')}
+                        </span>
+                      </Button>
+                      <Button variant="quietDanger" disabled={isAllRefunded(record)} onClick={() => setRefunding(record)}>
+                        <span className="flex items-center gap-6">
+                          <Undo2 size={16} />
+                          {i18n.t('pos.refund.open')}
+                        </span>
+                      </Button>
+                    </div>
+                  ))}
+                  <Pager
+                    window={pageLocal(receipts, RECEIPTS_PER_PAGE, receiptOffset).window}
+                    onOffset={setReceiptOffset}
+                  />
+                </div>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
+      {refunding ? (
+        <RefundDialog
+          record={refunding}
+          onRefund={async (input) => {
+            await pos.refundOrder(refunding.id, input);
+            setPrintNote(i18n.t('pos.refund.done', { amount: i18n.money(input.amountMinor) }));
+            setLoads((count) => count + 1);
+          }}
+          onClose={() => setRefunding(null)}
+        />
+      ) : null}
     </div>
   );
 }

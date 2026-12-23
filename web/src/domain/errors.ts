@@ -35,7 +35,10 @@ export type DomainErrorCode =
   | 'exceeds_balance'
   | 'invalid_delivery_fee'
   | 'option_required'
-  | 'option_unavailable';
+  | 'option_unavailable'
+  | 'order_not_closed'
+  | 'refund_exceeds'
+  | 'refund_reason_required';
 
 export class DomainError extends Error {
   constructor(

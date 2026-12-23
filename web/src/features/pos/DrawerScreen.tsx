@@ -17,6 +17,7 @@ import {
   CASH_OUT_KINDS,
   DomainError,
   isCashIn,
+  isUndoable,
   needsNote,
   signedAmount,
   type CashMovementKind,
@@ -111,7 +112,7 @@ export function DrawerScreen() {
                     >
                       {i18n.money(row.isVoid ? row.amountMinor : signedAmount(row))}
                     </Numeric>
-                    {!row.isVoid && row.kind !== 'settlement' ? (
+                    {!row.isVoid && isUndoable(row.kind) ? (
                       <Button variant="quietDanger" onClick={() => setUndoing(row)}>
                         <span className="flex items-center gap-6"><Undo2 size={16} />{i18n.t('pos.drawer.void')}</span>
                       </Button>

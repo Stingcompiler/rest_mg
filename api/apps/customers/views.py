@@ -46,7 +46,7 @@ class CustomerSerializer(serializers.Serializer):
 class SettlementSerializer(serializers.Serializer):
     amount_minor = MoneyField()
     method = serializers.ChoiceField(
-        choices=CustomerSettlement.Method.choices, default=CustomerSettlement.Method.CASH
+        choices=CustomerSettlement.TAKEN, default=CustomerSettlement.Method.CASH
     )
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True)
     note = serializers.CharField(max_length=240, required=False, allow_blank=True)

@@ -24,7 +24,7 @@ export function ShiftsScreen() {
 
   const spent = useMemo(() => {
     const live = rows.flatMap((shift) => shift.movements).filter((row) => !row.is_void);
-    return CASH_OUT_KINDS.map((kind) => ({
+    return [...CASH_OUT_KINDS, 'refund' as const].map((kind) => ({
       kind,
       total: live.filter((row) => row.kind === kind).reduce((sum, row) => sum + BigInt(row.amount_minor), 0n),
     })).filter((row) => row.total > 0n);

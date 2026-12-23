@@ -17,6 +17,7 @@ import type {
   PaymentRecord,
   PriceChangeRecord,
   OptionsRecord,
+  RefundRecord,
   SettlementRecord,
   ShiftRecord,
   SyncableType,
@@ -190,12 +191,30 @@ function settlementToServer(settlement: SettlementRecord) {
   };
 }
 
+function refundToServer(refund: RefundRecord) {
+  return {
+    id: refund.id,
+    order_id: refund.orderId,
+    amount_minor: refund.amountMinor,
+    method: refund.method,
+    reference: refund.reference,
+    reason: refund.reason,
+    lines: refund.lines.map((line) => ({ line_id: line.lineId, name_ar: line.nameAr, qty: line.qty })),
+    by_name: refund.byName,
+    shift_ref: refund.shiftRef,
+    taken_at: refund.takenAt,
+    created_at: refund.createdAt,
+    updated_at: refund.updatedAt,
+  };
+}
+
 const SERIALIZERS = {
   order: orderToServer,
   shift: shiftToServer,
   price_change: priceChangeToServer,
   availability: availabilityToServer,
   settlement: settlementToServer,
+  refund: refundToServer,
 } as const;
 
 export function recordToServerPayload(type: SyncableType, payload: unknown): Record<string, unknown> {

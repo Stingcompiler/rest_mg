@@ -10,7 +10,7 @@
  * and displayed; only the field names are snake_case here, matching Django.
  */
 
-import type { CashMovementKind } from '@/domain';
+import type { CashMovementKind, PaymentMethod } from '@/domain';
 import type { HoursRow } from '@/lib/hours';
 import { ApiError, authApi, request, type StaffUser } from '@/lib/http';
 import type { Page } from '@/lib/paging';
@@ -53,6 +53,9 @@ export interface RevenueReport {
   discount_minor: string;
   /** Inside the gross: charged for delivery, not for food (batch 76). */
   delivery_fees_minor?: string;
+  /** Given back during the period; already off what was collected (batch 81). */
+  refunds_minor?: string;
+  refund_count?: number;
   by_type_minor: Record<string, string>;
   by_channel_minor: Record<string, string>;
   unpaid_order_count: number;
@@ -71,6 +74,18 @@ export interface OrderSummary {
   amount_due_minor: string;
   closed_at: string | null;
   cashier_name: string;
+}
+
+export interface RefundRow {
+  id: string;
+  order_number: string;
+  amount_minor: string;
+  method: PaymentMethod;
+  reference: string;
+  reason: string;
+  by_name: string;
+  lines: { line_id: string; name_ar: string; qty: number }[];
+  taken_at: string;
 }
 
 /** What one dish sold in a period, before any discount on the bill (batch 78). */
@@ -92,6 +107,7 @@ export const reportsApi = {
     const search = new URLSearchParams(params as Record<string, string>).toString();
     return request<{ items: ItemSales[] }>(`reports/items${search ? `?${search}` : ''}`);
   },
+  refunds: (query: PageQuery = {}) => request<Page<RefundRow>>(`reports/refunds${withPaging(new URLSearchParams(), query)}`),
   orders: (query: PageQuery = {}) =>
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),
 };

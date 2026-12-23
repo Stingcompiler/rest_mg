@@ -7,7 +7,7 @@
  */
 import { STORES } from '../schema';
 import { newId, referenceKey } from '@/domain';
-import type { KitchenHandoffRecord, NewKitchenHandoff, OrderRecord, OrderStatus } from '../records';
+import type { KitchenHandoffRecord, NewKitchenHandoff, OrderRecord, OrderStatus, RefundRecord, ShiftRecord } from '../records';
 import { getAll, request, txDone } from '../idb';
 import { enqueue } from '../outbox';
 import { openDatabase } from '../open';
@@ -52,7 +52,11 @@ export class OrderRepository {
     const db = await this.db();
     const record = withItemCount(order);
     const tx = db.transaction([STORES.orders, STORES.outbox, STORES.kitchenHandoffs], 'readwrite');
-    tx.objectStore(STORES.orders).put(record);
+    const store = tx.objectStore(STORES.orders);
+    // The till's copy in memory may be older than a refund given since.
+    const held = (await request(store.get(record.id))) as OrderRecord | undefined;
+    if (held?.refunds && !record.refunds) record.refunds = held.refunds;
+    store.put(record);
     if (handoff) {
       const row: KitchenHandoffRecord = { id: newId(), orderId: record.id, createdAt: Date.now(), ...handoff };
       tx.objectStore(STORES.kitchenHandoffs).put(row);
@@ -60,6 +64,21 @@ export class OrderRepository {
     if (PUSHABLE.has(record.status)) {
       enqueue(tx, 'order', record);
     }
+    await txDone(tx);
+  }
+
+  /**
+   * Money given back: on its bill, out of the shift's drawer and into the queue,
+   * in one write (batch 81). The bill is not queued again; it did not change.
+   */
+  async saveRefund(refund: RefundRecord, shift: ShiftRecord): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction([STORES.orders, STORES.shifts, STORES.outbox], 'readwrite');
+    const store = tx.objectStore(STORES.orders);
+    const order = (await request(store.get(refund.orderId))) as OrderRecord;
+    store.put({ ...order, refunds: [...(order.refunds ?? []), refund] });
+    tx.objectStore(STORES.shifts).put(shift);
+    enqueue(tx, 'refund', refund);
     await txDone(tx);
   }
 

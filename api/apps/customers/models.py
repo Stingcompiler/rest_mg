@@ -56,6 +56,11 @@ class CustomerSettlement(BaseModel):
         CASH = "cash", "Cash"
         BANK = "bank", "Bank transfer"
         WALLET = "wallet", "E-wallet"
+        # A dish bought on credit came back: the debt falls, no money moves (batch 81).
+        REFUND = "refund", "Refund"
+
+    # How a customer can pay; a refund is written by the bill's refund only.
+    TAKEN = [Method.CASH, Method.BANK, Method.WALLET]
 
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="settlements")
     amount_minor = models.BigIntegerField()

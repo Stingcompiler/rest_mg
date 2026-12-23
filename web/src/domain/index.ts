@@ -20,6 +20,7 @@ export { OrderLine, type OrderLineSnapshot, type NewLineInput } from './OrderLin
 export { Payment, type PaymentSnapshot, type NewPaymentInput } from './Payment';
 export { referenceKey } from './reference';
 export { hasOptions, raisedOptions, withChoice, type Choice, type MenuOption, type MenuOptions } from './options';
+export type { NewRefund, RefundSnapshot, ReturnedLine } from './refund';
 export { creditRoom, withinCredit } from './credit';
 export { ROUND_STEPS, raisedPrice } from './pricing';
 export { MenuItem, type MenuItemSnapshot } from './MenuItem';
@@ -29,6 +30,7 @@ export { CashCount, type CashCountSnapshot } from './CashCount';
 export {
   CASH_OUT_KINDS,
   isCashIn,
+  isUndoable,
   needsNote,
   signedAmount,
   type CashMovementKind,

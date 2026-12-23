@@ -24,13 +24,14 @@ import type {
   OrderRecord,
   OutboxRecord,
   PriceChangeRecord,
+  RefundRecord,
   SettlementRecord,
   ShiftRecord,
   SyncableType,
 } from './records';
 import { getAll, request, txDone } from './idb';
 
-type SyncablePayload = OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord | SettlementRecord;
+type SyncablePayload = OrderRecord | ShiftRecord | PriceChangeRecord | AvailabilityChangeRecord | SettlementRecord | RefundRecord;
 
 export function outboxId(type: SyncableType, recordId: string): string {
   return `${type}:${recordId}`;

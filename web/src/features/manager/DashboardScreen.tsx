@@ -111,7 +111,8 @@ function Dashboard({
     };
   };
 
-  const methodTotals = Object.entries(data.by_method);
+  // A day that gave back more than it took by one method has no share of that method to draw.
+  const methodTotals = Object.entries(data.by_method).filter(([, value]) => BigInt(value) > 0n);
   const totalPaid = methodTotals.reduce((sum, [, value]) => sum + BigInt(value), 0n);
   const segments = methodTotals.map(([method, value]) => ({
     label: i18n.t(METHOD_LABEL[method as keyof typeof METHOD_LABEL] ?? 'manager.method.cash'),
@@ -202,6 +203,13 @@ function Dashboard({
             zero={isZero(data.delivery_fees_minor ?? '0')}
           />
           <LedgerRow label={i18n.t('manager.money.discount')} value={money(data.discount_minor)} unit={unit} zero={isZero(data.discount_minor)} />
+          <LedgerRow
+            label={i18n.t('manager.money.refunds')}
+            value={money(data.refunds_minor ?? '0')}
+            unit={unit}
+            zero={isZero(data.refunds_minor ?? '0')}
+            note={isZero(data.refunds_minor ?? '0') ? undefined : i18n.t('manager.money.refundsNote')}
+          />
           <LedgerRow
             label={i18n.t('manager.money.void')}
             value={money(data.void_minor)}

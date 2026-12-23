@@ -12,7 +12,8 @@ import type { Money } from './money';
 
 export const CASH_OUT_KINDS = ['fuel', 'gas', 'purchases', 'advance', 'expense'] as const;
 export const CASH_IN_KINDS = ['deposit', 'settlement'] as const;
-export type CashMovementKind = (typeof CASH_OUT_KINDS)[number] | (typeof CASH_IN_KINDS)[number];
+/** A refund leaves the drawer too, but only from its bill (batch 81): it is not one of the kinds a cashier picks. */
+export type CashMovementKind = (typeof CASH_OUT_KINDS)[number] | (typeof CASH_IN_KINDS)[number] | 'refund';
 
 /** An advance names who took it, and "expense" says what it was. */
 const NOTE_REQUIRED: readonly CashMovementKind[] = ['advance', 'expense'];
@@ -36,6 +37,11 @@ export interface NewCashMovement {
 
 export function isCashIn(kind: CashMovementKind): boolean {
   return (CASH_IN_KINDS as readonly CashMovementKind[]).includes(kind);
+}
+
+/** A repayment is on the customer's account, and a refund on the bill: the drawer alone cannot cancel them. */
+export function isUndoable(kind: CashMovementKind): boolean {
+  return kind !== 'settlement' && kind !== 'refund';
 }
 
 export function needsNote(kind: CashMovementKind): boolean {

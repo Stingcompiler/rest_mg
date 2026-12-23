@@ -68,6 +68,7 @@ import { seedCategories, seedItems } from './seed-data';
 import { afterSave } from './durableStep';
 import { loadMenu, shouldSeedDemoMenu, type PosMenuCategory } from './menuLoad';
 import { recordSettlement, type TillSettlement } from './settlement';
+import { recordRefund, type TillRefund } from './refund';
 import { closeShiftOnDevice } from './shiftClose';
 import { nextOrderNumber as nextDeviceOrderNumber } from './orderNumber';
 
@@ -183,6 +184,8 @@ interface PosContextValue {
   voidMovement(id: string): Promise<void>;
   /** A customer repaying what they owe, at the till. */
   settleDebt(input: TillSettlement): Promise<void>;
+  /** Money given back on a bill this device closed (batch 81). */
+  refundOrder(orderId: string, input: TillRefund): Promise<void>;
   closeShift(): Promise<void>;
 }
 
@@ -878,6 +881,18 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     [bump, refreshPending, syncNow],
   );
 
+  const refundOrder = useCallback(
+    async (orderId: string, input: TillRefund) => {
+      const shift = shiftRef.current;
+      if (!shift) return;
+      await recordRefund(shift, orderId, input, { orders: orderRepository, customers: customerRepository });
+      bump();
+      void refreshPending();
+      syncNow();
+    },
+    [bump, refreshPending, syncNow],
+  );
+
   const closeShift = useCallback(async () => {
     const shift = shiftRef.current;
     if (!shift) return;
@@ -949,6 +964,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       moveCash,
       voidMovement,
       settleDebt,
+      refundOrder,
       closeShift,
     }),
     // `version` changes on every mutation, giving the context value a new

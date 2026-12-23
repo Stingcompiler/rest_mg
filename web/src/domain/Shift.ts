@@ -15,7 +15,7 @@ import { assert, DomainError } from './errors';
 import { newId } from './ids';
 import { absMoney, sumMoney, ZERO, type Money } from './money';
 import { CashCount, type CashCountSnapshot } from './CashCount';
-import { isCashIn, newCashMovement, signedAmount, type CashMovementSnapshot, type NewCashMovement } from './CashMovement';
+import { isCashIn, isUndoable, newCashMovement, signedAmount, type CashMovementSnapshot, type NewCashMovement } from './CashMovement';
 import type { Order } from './Order';
 import { WORKING_STATUSES, type PaymentMethod, type ShiftStatus } from './types';
 
@@ -163,7 +163,7 @@ export class Shift {
     assert(this.state.status === 'open', 'shift_already_closed', 'A closed shift cannot change.');
     const movement = this.movements.find((row) => row.id === id && !row.isVoid);
     if (!movement) return;
-    assert(movement.kind !== 'settlement', 'movement_locked', 'A repayment is on the customer account already.');
+    assert(isUndoable(movement.kind), 'movement_locked', 'It is on the customer account or the bill already.');
     assert(this.expectedCash() - signedAmount(movement) >= 0n, 'drawer_short', 'That money has already been taken out.');
     movement.isVoid = true;
   }

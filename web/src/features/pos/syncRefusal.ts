@@ -14,6 +14,9 @@ export const KNOWN_REFUSALS = {
   not_confirmed: 'pos.sync.refusal.notConfirmed',
   cancel_from_deliveries: 'pos.sync.refusal.cancelFromDeliveries',
   other_branch: 'pos.sync.refusal.otherBranch',
+  order_not_found: 'pos.sync.refusal.billNotThere',
+  order_not_closed: 'pos.sync.refusal.billNotThere',
+  refund_exceeds: 'pos.sync.refusal.refundExceeds',
   shared_record: 'pos.sync.refusal.sharedRecord',
 } as const;
 

@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from apps.catalog.models import AvailabilityChange, MenuItem, PriceChange
 from apps.customers.models import CustomerSettlement
-from apps.orders.models import Order, OrderLine, Payment
+from apps.orders.models import Order, OrderLine, Payment, Refund
 from apps.shifts.models import CashCount, CashMovement, Shift
 from apps.sync.serializers import RECORD_SERIALIZERS
 
@@ -57,6 +57,7 @@ MODELS_BY_TYPE = {
     "price_change": PriceChange,
     "availability": AvailabilityChange,
     "settlement": CustomerSettlement,
+    "refund": Refund,
 }
 
 
@@ -139,6 +140,7 @@ def _apply_record(record: dict, device, branch, *, lock: bool) -> RecordResult:
         "price_change": _write_price_change,
         "availability": _write_availability,
         "settlement": _write_settlement,
+        "refund": _write_refund,
     }[record_type]
     try:
         with transaction.atomic():
@@ -433,6 +435,60 @@ def _write_shift(data: dict, device, branch=None, existing: Shift | None = None)
         orphans = orphans.filter(branch_id=branch.id)
     orphans.update(shift=shift)
     return shift
+
+
+def _write_refund(data: dict, device, branch=None, existing: Refund | None = None) -> Refund:
+    # Locked, so two refunds of one bill cannot both fit under what was paid.
+    order = Order.objects.select_for_update().filter(id=data["order_id"]).first()
+    # The bill travels in the same queue. The till keeps a refused refund and
+    # sends it again, so one that came first is taken once its bill is here.
+    if order is None:
+        raise RecordRefused("order_not_found", "The bill has not reached the server yet.")
+    if not _same_branch(order, branch):
+        raise RecordRefused("other_branch", "This bill belongs to another branch.")
+    if order.status != Order.Status.CLOSED:
+        raise RecordRefused("order_not_closed", "Only a closed bill is refunded.")
+
+    # Money goes back for money, and debt for debt.
+    on_credit = data["method"] == Payment.Method.CREDIT
+    credit = Q(method=Payment.Method.CREDIT)
+    paid = order.payments.filter(credit if on_credit else ~credit)
+    given = order.refunds.filter(credit if on_credit else ~credit)
+    room = sum(row.amount_minor for row in paid) - sum(row.amount_minor for row in given)
+    if data["amount_minor"] > room:
+        raise RecordRefused("refund_exceeds", "That is more than is left of what the customer paid.")
+
+    times = _timestamps(data, data["taken_at"])
+    if on_credit:
+        debt = next((row for row in paid if row.customer_id), None)
+        if debt is None:
+            raise RecordRefused("customer_out_of_scope", "The bill names nobody who owes it.")
+        CustomerSettlement.objects.create(
+            id=data["id"],
+            branch=order.branch,
+            customer_id=debt.customer_id,
+            amount_minor=data["amount_minor"],
+            method=CustomerSettlement.Method.REFUND,
+            reference=order.number,
+            received_by_name=data["by_name"],
+            shift_ref=data.get("shift_ref"),
+            taken_at=data["taken_at"],
+            **times,
+        )
+    return Refund.objects.create(
+        id=data["id"],
+        branch=order.branch,
+        order=order,
+        amount_minor=data["amount_minor"],
+        method=data["method"],
+        reference=data["reference"],
+        reason=data["reason"],
+        lines=data["lines"],
+        by_name=data["by_name"],
+        shift_ref=data.get("shift_ref"),
+        taken_at=data["taken_at"],
+        **times,
+    )
 
 
 def _write_settlement(

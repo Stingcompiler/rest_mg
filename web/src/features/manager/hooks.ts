@@ -62,6 +62,10 @@ export function useItemSales(params: { from?: string; to?: string } | null) {
   });
 }
 
+export function useRefunds(query: PageQuery = {}) {
+  return useQuery({ queryKey: ['refunds', query], queryFn: () => reportsApi.refunds(query), placeholderData: keepPreviousData });
+}
+
 export function useOrders(query: PageQuery = {}) {
   return useQuery({
     queryKey: ['orders', query],

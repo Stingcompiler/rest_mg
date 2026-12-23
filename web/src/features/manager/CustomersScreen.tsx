@@ -378,7 +378,7 @@ function StatementSheet({ customer, onClose }: { customer: Customer; onClose: ()
                 return (
                   <li key={`${line.kind}-${line.id}`} className="flex items-center gap-12 py-10">
                     <span className={isCharge ? 'text-ar-base text-credit' : 'text-ar-base text-success'}>
-                      {i18n.t(isCharge ? 'customers.charge' : 'customers.settlementLine')}
+                      {i18n.t(isCharge ? 'customers.charge' : line.method === 'refund' ? 'customers.refundLine' : 'customers.settlementLine')}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-ar-sm text-text-muted">
                       {isCharge && line.order_number

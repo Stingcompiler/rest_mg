@@ -14,6 +14,7 @@
  * All money is bigint minor units, end to end.
  */
 import { assert, DomainError } from './errors';
+import type { NewRefund, RefundSnapshot, ReturnedLine } from './refund';
 import { newId } from './ids';
 import { maxMoney, sumMoney, ZERO, type Money } from './money';
 import { OrderLine, type NewLineInput, type OrderLineSnapshot } from './OrderLine';
@@ -51,6 +52,8 @@ export interface OrderSnapshot {
   kitchenPrintedAt?: string | null;
   lines: OrderLineSnapshot[];
   payments: PaymentSnapshot[];
+  /** Money given back after it closed (batch 81). The rest of the bill never changes. */
+  refunds?: RefundSnapshot[];
 }
 
 /** One line of a kitchen ticket: how many more (positive) or fewer (negative). */
@@ -453,6 +456,71 @@ export class Order {
     this.lines.push(line);
   }
 
+  // --- giving money back (batch 81) -------------------------------------------
+
+  private get refunds(): RefundSnapshot[] {
+    return this.state.refunds ?? [];
+  }
+
+  refundedMinor(): Money {
+    return sumMoney(this.refunds.map((refund) => refund.amountMinor));
+  }
+
+  returnedQty(lineId: string): number {
+    return this.refunds.flatMap((refund) => refund.lines).reduce((sum, line) => (line.lineId === lineId ? sum + line.qty : sum), 0);
+  }
+
+  /** What is left to give back: of the money taken, and of the debt. */
+  refundable(): { paid: Money; credit: Money } {
+    const left = (credit: boolean) =>
+      sumMoney(this.payments.filter((row) => (row.method === 'credit') === credit).map((row) => row.amountMinor)) -
+      sumMoney(this.refunds.filter((row) => (row.method === 'credit') === credit).map((row) => row.amountMinor));
+    return { paid: left(false), credit: left(true) };
+  }
+
+  /** What dishes cost the customer, their share of the discount taken off. */
+  refundValue(lines: ReturnedLine[]): Money {
+    if (lines.length === 0) return ZERO;
+    const food = this.total() - this.deliveryFee();
+    const coming = (lineId: string) => lines.reduce((sum, line) => (line.lineId === lineId ? sum + line.qty : sum), 0);
+    const live = this.lines.filter((line) => line.isLive);
+    // The last of the food takes what is left, so rounding loses nothing.
+    if (live.every((line) => this.returnedQty(line.id) + coming(line.id) >= line.qty)) return maxMoney(food - this.refundedMinor(), ZERO);
+    const value = sumMoney(live.map((line) => line.unitPriceMinor * BigInt(coming(line.id))));
+    return this.subtotal() === ZERO ? ZERO : (value * food) / this.subtotal();
+  }
+
+  refund(input: NewRefund): RefundSnapshot {
+    assert(this.state.status === 'closed', 'order_not_closed', 'Only a closed bill is refunded.');
+    assert(input.amountMinor > 0n, 'payment_invalid', 'A refund must be for a positive amount.');
+    const reason = input.reason.trim();
+    assert(reason !== '', 'refund_reason_required', 'A refund must say why.');
+    const credit = input.method === 'credit';
+    const reference = (input.reference ?? '').trim();
+    assert(credit || input.method === 'cash' || reference !== '', 'payment_reference_required', 'Money sent by transfer must carry a reference.');
+    const room = this.refundable();
+    assert(input.amountMinor <= (credit ? room.credit : room.paid), 'refund_exceeds', 'That is more than is left of what was paid.');
+    const lines = input.lines.map((row) => {
+      const line = this.findLine(row.lineId);
+      assert(row.qty > 0 && this.returnedQty(line.id) + row.qty <= line.qty, 'refund_exceeds', 'More came back than was sold.');
+      return { lineId: line.id, nameAr: line.nameAr, qty: row.qty };
+    });
+    const refund: RefundSnapshot = {
+      id: input.id ?? newId(),
+      amountMinor: input.amountMinor,
+      method: input.method,
+      reference,
+      customerId: credit ? (this.payments.find((row) => row.method === 'credit')?.toSnapshot().customerId ?? null) : null,
+      reason,
+      lines,
+      byName: input.byName,
+      shiftRef: input.shiftRef ?? null,
+      takenAt: input.takenAt ?? new Date().toISOString(),
+    };
+    this.state.refunds = [...this.refunds, refund];
+    return refund;
+  }
+
   /**
    * A reversing correction of a closed order: a brand-new order that points back
    * at the original. The original is never touched — this is how the system
@@ -474,6 +542,7 @@ export class Order {
         kitchenPrintedAt: null,
         closedAt: null,
         voidReason: '',
+        refunds: undefined,
         correctsId: original.id,
       },
       original.lines.map((line) => OrderLine.fromSnapshot(line.toSnapshot())),

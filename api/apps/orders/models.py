@@ -246,6 +246,32 @@ class Payment(BaseModel):
         return self.method in {self.Method.BANK, self.Method.WALLET}
 
 
+class Refund(BaseModel):
+    """Money given back on a closed bill (batch 81).
+
+    A record of its own that points at the bill; the bill stays as it was sold.
+    ``credit`` gave no money back: it came off what the customer owes, and is on
+    their account as a settlement with the same id.
+    """
+
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="refunds")
+    amount_minor = models.BigIntegerField()
+    method = models.CharField(max_length=16, choices=Payment.Method.choices)
+    reference = models.CharField(max_length=80, blank=True)
+    reason = models.CharField(max_length=240)
+    # What came back, by name: [{"line_id", "name_ar", "qty"}]. May be empty.
+    lines = models.JSONField(default=list, blank=True)
+    by_name = models.CharField(max_length=80, blank=True)
+    shift_ref = models.UUIDField(null=True, blank=True, db_index=True)
+    taken_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["-taken_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.method} {self.amount_minor}"
+
+
 class TransferReview(BaseModel):
     """What a manager found when checking a transfer against the account.
 

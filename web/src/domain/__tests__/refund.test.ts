@@ -1,7 +1,7 @@
 /** Money given back on a closed bill (batch 81). The bill itself never changes. */
 import { describe, expect, it } from 'vitest';
 
-import { Order, OrderLine, Payment, Shift, type PaymentMethod } from '..';
+import { Order, OrderLine, Shift, type PaymentMethod } from '..';
 
 const line = (id: string, unit: bigint, qty: number) =>
   OrderLine.fromSnapshot({ id, itemId: null, nameAr: id, nameEn: '', unitPriceMinor: unit, qty, modifiersText: '', isVoid: false, voidReason: '', kitchenQty: 0 });
@@ -12,7 +12,7 @@ function bill(paid: [PaymentMethod, bigint][] = [['cash', 9_000n]], discountMino
   order.addLine(line('tea', 2_000n, 1).toSnapshot());
   if (discountMinor) order.applyDiscount(discountMinor);
   for (const [method, amountMinor] of paid) {
-    order.addPayment(Payment.create({ method, amountMinor, reference: method === 'bank' ? 'FT12345' : '', customerId: method === 'credit' ? 'c' : null }));
+    order.addPayment({ method, amountMinor, reference: method === 'bank' ? 'FT12345' : '', customerId: method === 'credit' ? 'c' : null });
   }
   order.close();
   return order;

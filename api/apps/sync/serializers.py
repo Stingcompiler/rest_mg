@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.catalog.serializers import AvailabilityChangeSerializer, PriceChangeSerializer
 from apps.core.fields import MoneyField
 from apps.customers.models import CustomerSettlement
-from apps.orders.models import Order
+from apps.orders.models import Order, Payment
 from apps.orders.serializers import OrderLineSerializer, PaymentSerializer
 from apps.shifts.models import Shift
 from apps.shifts.serializers import CashCountSerializer, CashMovementSerializer
@@ -157,7 +157,7 @@ class SettlementPushSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     customer_id = serializers.UUIDField()
     amount_minor = MoneyField()
-    method = serializers.ChoiceField(choices=CustomerSettlement.Method.choices)
+    method = serializers.ChoiceField(choices=CustomerSettlement.TAKEN)
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     received_by_name = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     shift_ref = serializers.UUIDField(required=False, allow_null=True)
@@ -173,12 +173,47 @@ class SettlementPushSerializer(serializers.Serializer):
         return attrs
 
 
+class ReturnedLineSerializer(serializers.Serializer):
+    line_id = serializers.UUIDField()
+    name_ar = serializers.CharField(max_length=160)
+    qty = serializers.IntegerField(min_value=1)
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        return {**value, "line_id": str(value["line_id"])}
+
+
+class RefundPushSerializer(serializers.Serializer):
+    """Money given back on a closed bill (batch 81)."""
+
+    id = serializers.UUIDField()
+    order_id = serializers.UUIDField()
+    amount_minor = MoneyField()
+    method = serializers.ChoiceField(choices=Payment.Method.choices)
+    reference = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    reason = serializers.CharField(max_length=240)
+    lines = ReturnedLineSerializer(many=True, required=False, default=list)
+    by_name = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    shift_ref = serializers.UUIDField(required=False, allow_null=True)
+    taken_at = serializers.DateTimeField()
+    created_at = serializers.DateTimeField(required=False)
+    updated_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if attrs["amount_minor"] <= 0:
+            raise serializers.ValidationError({"amount_minor": "A refund must be a positive amount."})
+        if attrs["method"] in {Payment.Method.BANK, Payment.Method.WALLET} and not attrs["reference"].strip():
+            raise serializers.ValidationError({"reference": f"A {attrs['method']} refund must carry a reference."})
+        return attrs
+
+
 RECORD_SERIALIZERS = {
     "order": OrderPushSerializer,
     "shift": ShiftPushSerializer,
     "price_change": PriceChangeSerializer,
     "availability": AvailabilityChangeSerializer,
     "settlement": SettlementPushSerializer,
+    "refund": RefundPushSerializer,
 }
 
 

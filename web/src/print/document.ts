@@ -73,6 +73,7 @@ export interface PrintContext {
     orderType: Record<string, string>;
     paymentMethod: Record<string, string>;
     openingFloat?: string;
+    refunded?: string;
     /** Names of the drawer's movements, by kind (batch 74). */
     movement?: Record<string, string>;
   };
@@ -227,6 +228,10 @@ export function buildReceipt(order: Order, ctx: PrintContext): PrintDocument {
   }
   if (order.changeDue() > 0n) {
     blocks.push({ kind: 'row', primary: ctx.labels.change, secondary: ctx.formatMoney(order.changeDue()) });
+  }
+
+  if (order.refundedMinor() > 0n) {
+    blocks.push({ kind: 'row', primary: ctx.labels.refunded ?? '', secondary: `-${ctx.formatMoney(order.refundedMinor())}`, bold: true });
   }
 
   blocks.push({ kind: 'divider' });

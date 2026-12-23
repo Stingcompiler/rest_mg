@@ -28,6 +28,7 @@ import {
   type OrderRecord,
   type AvailabilityChangeRecord,
   type PriceChangeRecord,
+  type RefundRecord,
   type SettlementRecord,
   type ShiftRecord,
 } from '@/db';
@@ -54,6 +55,7 @@ const TYPE_KEY = {
   price_change: 'pos.sync.type.price_change',
   availability: 'pos.sync.type.availability',
   settlement: 'pos.sync.type.settlement',
+  refund: 'pos.sync.type.refund',
 } as const;
 
 /**
@@ -79,11 +81,15 @@ function describe(
     const paid = entry.payload as SettlementRecord;
     return { label: paid.customerName, amount: money(toMinor(paid.amountMinor)) };
   }
+  if (entry.type === 'refund') {
+    const refund = entry.payload as RefundRecord;
+    return { label: refund.orderNumber, amount: money(toMinor(refund.amountMinor)) };
+  }
   const change = entry.payload as PriceChangeRecord;
   return { label: itemName(change.itemId ?? ''), amount: money(toMinor(change.newPriceMinor)) };
 }
 
-function consequenceOf(type: OutboxRecord['type']): 'order' | 'shift' | 'settlement' | 'change' {
+function consequenceOf(type: OutboxRecord['type']): 'order' | 'shift' | 'settlement' | 'refund' | 'change' {
   return type === 'price_change' || type === 'availability' ? 'change' : type;
 }
 

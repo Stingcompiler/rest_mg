@@ -14,6 +14,7 @@ import { pageWindow } from '@/lib/paging';
 import { ManagerShell } from './ManagerShell';
 import { useOrders } from './hooks';
 import { ItemSales } from './ItemSales';
+import { RefundsList } from './RefundsList';
 
 const TYPE_LABEL = {
   dine_in: 'pos.orderType.dineIn',
@@ -33,6 +34,7 @@ export function ReportsScreen() {
   return (
     <ManagerShell title={i18n.t('manager.reports.title')} description={i18n.t('manager.reports.pageDescription')}>
       <ItemSales />
+      <RefundsList />
       {orders.isLoading ? (
         <LoadingList rows={6} rowClassName="h-control-xl" />
       ) : orders.isError ? (

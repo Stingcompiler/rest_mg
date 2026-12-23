@@ -198,7 +198,9 @@ describe('cashier PIN', () => {
 
   it('never stores the raw PIN', async () => {
     const hashed = await hashPin('1379');
-    expect(hashed.pinHash).not.toContain('1379');
+    // Not "does not contain 1379": those four digits turn up in a random hash about once in a thousand runs.
+    expect(hashed.pinHash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await hashPin('1379')).pinHash).not.toBe(hashed.pinHash);
     expect(hashed.pinSalt).toMatch(/^[0-9a-f]{32}$/);
   });
 });

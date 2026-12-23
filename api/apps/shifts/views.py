@@ -12,7 +12,7 @@ from apps.accounts.permissions import IsManager
 from apps.core.query import parse_page, parse_window
 from apps.core.scoping import visible
 from apps.customers.models import CustomerSettlement
-from apps.orders.models import Order, Payment
+from apps.orders.models import Order, Payment, Refund
 from apps.shifts.serializers import ShiftReadSerializer
 
 
@@ -81,6 +81,24 @@ class ReportViewSet(viewsets.ViewSet):
         for row in payments.values("method").annotate(total=Sum("amount_minor")):
             by_method[row["method"]] = int(row["total"] or 0)
 
+        # --- money given back (batch 81) ---------------------------------------
+        # Counted when it went back, which may be days after the sale, and taken
+        # off the method it went back by, so the takings are what stayed. The
+        # sale itself (gross) is not rewritten.
+        credit_sales = by_method.get(Payment.Method.CREDIT, 0)
+        refunds = Refund.objects.all()
+        if request.user.branch_id:
+            refunds = refunds.filter(branch_id=request.user.branch_id)
+        if window_from:
+            refunds = refunds.filter(taken_at__gte=window_from)
+        if window_to:
+            refunds = refunds.filter(taken_at__lt=window_to)
+        refund_count, refunded = 0, 0
+        for row in refunds.order_by().values("method").annotate(total=Sum("amount_minor"), count=Count("id")):
+            by_method[row["method"]] -= int(row["total"])
+            refunded += int(row["total"])
+            refund_count += row["count"]
+
         collected = sum(
             amount for method, amount in by_method.items() if method != Payment.Method.CREDIT
         )
@@ -90,7 +108,6 @@ class ReportViewSet(viewsets.ViewSet):
         # the period — every credit payment up to then, less every repayment up to
         # then; and what customers paid back during the period. A repayment is
         # money received but not a new sale, so it stays out of `collected`.
-        credit_sales = by_method.get(Payment.Method.CREDIT, 0)
 
         credit_given = Payment.objects.filter(method=Payment.Method.CREDIT)
         repaid = CustomerSettlement.objects.all()
@@ -106,7 +123,8 @@ class ReportViewSet(viewsets.ViewSet):
             credit_given.aggregate(total=Sum("amount_minor"))["total"] or 0
         ) - int(repaid_until_end.aggregate(total=Sum("amount_minor"))["total"] or 0)
 
-        repaid_in_period = repaid
+        # A refund lowers the debt, but nobody paid anything.
+        repaid_in_period = repaid.exclude(method=CustomerSettlement.Method.REFUND)
         if window_from:
             repaid_in_period = repaid_in_period.filter(taken_at__gte=window_from)
         if window_to:
@@ -192,6 +210,8 @@ class ReportViewSet(viewsets.ViewSet):
                 "discount_minor": str(discount),
                 # Inside the gross: what was charged for delivery, not for food (batch 76).
                 "delivery_fees_minor": str(int(summary["delivery_fees"] or 0)),
+                "refunds_minor": str(refunded),
+                "refund_count": refund_count,
                 "by_type_minor": by_type_minor,
                 "by_channel_minor": by_channel_minor,
                 "unpaid_order_count": unpaid_count,

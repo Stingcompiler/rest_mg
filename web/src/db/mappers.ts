@@ -204,6 +204,7 @@ function refundRecordToSnapshot(record: RefundRecord): RefundSnapshot {
     lines: record.lines,
     byName: record.byName,
     shiftRef: record.shiftRef,
+    approved: record.approved,
     takenAt: record.takenAt,
   };
 }

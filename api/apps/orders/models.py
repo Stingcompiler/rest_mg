@@ -265,6 +265,8 @@ class Refund(BaseModel):
     lines = models.JSONField(default=list, blank=True)
     by_name = models.CharField(max_length=80, blank=True)
     shift_ref = models.UUIDField(null=True, blank=True, db_index=True)
+    # Did it have the manager's code? Empty: it needed none (batch 85).
+    approved = models.BooleanField(null=True, blank=True)
     taken_at = models.DateTimeField(db_index=True)
 
     class Meta:

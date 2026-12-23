@@ -67,7 +67,7 @@ import {
   startPrintPump,
   type KitchenPaper,
 } from '@/print';
-import { RESTAURANT_IDENTITY_KEY, type DeliveryArea, type RestaurantIdentity } from '@/sync';
+import { REFUND_RULE_KEY, RESTAURANT_IDENTITY_KEY, type DeliveryArea, type RestaurantIdentity } from '@/sync';
 import { readLocale, readNumerals } from '@/i18n/preferences';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { seedCategories, seedItems } from './seed-data';
@@ -75,6 +75,7 @@ import { afterSave } from './durableStep';
 import { loadMenu, shouldSeedDemoMenu, type PosMenuCategory } from './menuLoad';
 import { recordSettlement, type TillSettlement } from './settlement';
 import { recordRefund, type TillRefund } from './refund';
+import { REFUND_TRIES_KEY, checkRefundCode, needsCode, readRefundRule, type CodeTries, type RefundRule } from './refundRule';
 import { closeShiftOnDevice } from './shiftClose';
 import { nextOrderNumber as nextDeviceOrderNumber } from './orderNumber';
 
@@ -207,6 +208,8 @@ interface PosContextValue {
   settleDebt(input: TillSettlement): Promise<void>;
   /** Money given back on a bill this device closed (batch 81). */
   refundOrder(orderId: string, input: TillRefund): Promise<void>;
+  /** When a refund needs the manager's code; null when none does. */
+  refundRule: RefundRule | null;
   closeShift(): Promise<void>;
 }
 
@@ -267,6 +270,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [kitchenUnreached, setKitchenUnreached] = useState<KitchenHandoffRecord[]>([]);
+  const [refundRule, setRefundRule] = useState<RefundRule | null>(null);
   const [printers, setPrintersState] = useState<PrinterSetup>(() => readPrinterSetup(undefined));
   const [stuckPapers, setStuckPapers] = useState(0);
   const [kitchenPaper, setKitchenPaperState] = useState<KitchenPaper>('ask');
@@ -298,6 +302,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     setRestaurantIdentity(identity);
     setDeliveryAreas(identity?.deliveryAreas ?? []);
     setTables(identity?.tables ?? []);
+    setRefundRule(readRefundRule(await settingsRepository.get(REFUND_RULE_KEY)));
   }, []);
 
   const refreshPending = useCallback(async () => {
@@ -952,12 +957,21 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     async (orderId: string, input: TillRefund) => {
       const shift = shiftRef.current;
       if (!shift) return;
-      await recordRefund(shift, orderId, input, { orders: orderRepository, customers: customerRepository });
+      const { code = '', ...refund } = input;
+      const back = ((await orderRepository.get(orderId))?.refunds ?? []).reduce((sum, row) => sum + BigInt(row.amountMinor), 0n);
+      const approved = refundRule !== null && needsCode(refundRule, back, refund.amountMinor);
+      if (approved) {
+        await checkRefundCode(code, refundRule, {
+          get: () => settingsRepository.get<CodeTries>(REFUND_TRIES_KEY),
+          set: (tries) => settingsRepository.set(REFUND_TRIES_KEY, tries),
+        });
+      }
+      await recordRefund(shift, orderId, { ...refund, approved }, { orders: orderRepository, customers: customerRepository });
       bump();
       void refreshPending();
       syncNow();
     },
-    [bump, refreshPending, syncNow],
+    [bump, refreshPending, refundRule, syncNow],
   );
 
   const closeShift = useCallback(async () => {
@@ -1038,6 +1052,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       voidMovement,
       settleDebt,
       refundOrder,
+      refundRule,
       closeShift,
     }),
     // `version` changes on every mutation, giving the context value a new

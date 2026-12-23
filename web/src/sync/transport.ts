@@ -63,6 +63,8 @@ export interface PullResponse {
   /** Till orders the kitchen has marked ready. Optional for an older server. */
   kitchen_ready?: unknown[];
   profile: unknown;
+  /** When a refund needs the manager's code. Absent from an older server. */
+  refund_rule?: unknown;
 }
 
 export interface SyncTransport {

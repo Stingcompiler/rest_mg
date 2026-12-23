@@ -14,6 +14,7 @@ import { pageWindow } from '@/lib/paging';
 import { ManagerShell } from './ManagerShell';
 import { useOrders } from './hooks';
 import { ItemSales } from './ItemSales';
+import { RefundRuleSetting } from './RefundRuleSetting';
 import { RefundsList } from './RefundsList';
 
 const TYPE_LABEL = {
@@ -35,6 +36,7 @@ export function ReportsScreen() {
     <ManagerShell title={i18n.t('manager.reports.title')} description={i18n.t('manager.reports.pageDescription')}>
       <ItemSales />
       <RefundsList />
+      <RefundRuleSetting />
       {orders.isLoading ? (
         <LoadingList rows={6} rowClassName="h-control-xl" />
       ) : orders.isError ? (

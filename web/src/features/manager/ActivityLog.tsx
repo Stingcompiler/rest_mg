@@ -50,6 +50,7 @@ const ICON: Record<AuditAction, React.ReactNode> = {
   'material.updated': <Pencil size={18} className="text-accent" />,
   'material.retired': <Trash2 size={18} className="text-danger" />,
   'material.struck': <Undo2 size={18} className="text-warning" />,
+  'profile.refunds': <Undo2 size={18} className="text-accent" />,
   'profile.branding': <ImageIcon size={18} className="text-accent" />,
 };
 

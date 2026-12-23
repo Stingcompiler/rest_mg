@@ -24,6 +24,8 @@ export interface RefundSnapshot {
   lines: (ReturnedLine & { nameAr: string })[];
   byName: string;
   shiftRef: string | null;
+  /** The manager's code was asked for and given (batch 85). */
+  approved?: boolean;
   takenAt: string;
 }
 
@@ -36,5 +38,6 @@ export interface NewRefund {
   lines: ReturnedLine[];
   byName: string;
   shiftRef?: string | null;
+  approved?: boolean;
   takenAt?: string;
 }

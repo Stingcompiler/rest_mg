@@ -318,6 +318,7 @@ export function DailyReportScreen() {
       {refunding ? (
         <RefundDialog
           record={refunding}
+          rule={pos.refundRule}
           onRefund={async (input) => {
             await pos.refundOrder(refunding.id, input);
             setPrintNote(i18n.t('pos.refund.done', { amount: i18n.money(input.amountMinor) }));

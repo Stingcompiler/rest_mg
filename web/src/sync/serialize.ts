@@ -203,6 +203,7 @@ function refundToServer(refund: RefundRecord) {
     lines: refund.lines.map((line) => ({ line_id: line.lineId, name_ar: line.nameAr, qty: line.qty })),
     by_name: refund.byName,
     shift_ref: refund.shiftRef,
+    approved: refund.approved ?? false,
     taken_at: refund.takenAt,
     created_at: refund.createdAt,
     updated_at: refund.updatedAt,

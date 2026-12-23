@@ -536,6 +536,7 @@ export class Order {
       lines,
       byName: input.byName,
       shiftRef: input.shiftRef ?? null,
+      ...(input.approved ? { approved: true } : {}),
       takenAt: input.takenAt ?? new Date().toISOString(),
     };
     this.state.refunds = [...this.refunds, refund];

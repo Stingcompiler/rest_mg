@@ -85,7 +85,15 @@ export interface RefundRow {
   reason: string;
   by_name: string;
   lines: { line_id: string; name_ar: string; qty: number }[];
+  /** Had the manager's code; null when it needed none. */
+  approved: boolean | null;
   taken_at: string;
+}
+
+/** The refund that needs the manager's code (batch 85). The code itself never comes back. */
+export interface RefundRule {
+  limit_minor: string | null;
+  has_code: boolean;
 }
 
 /** What one dish sold in a period, before any discount on the bill (batch 78). */
@@ -108,6 +116,9 @@ export const reportsApi = {
     return request<{ items: ItemSales[] }>(`reports/items${search ? `?${search}` : ''}`);
   },
   refunds: (query: PageQuery = {}) => request<Page<RefundRow>>(`reports/refunds${withPaging(new URLSearchParams(), query)}`),
+  refundRule: () => request<RefundRule>('reports/refunds/rule'),
+  setRefundRule: (rule: { limit_minor: string | null; code?: string }) =>
+    request<RefundRule>('reports/refunds/rule', { method: 'POST', body: JSON.stringify(rule) }),
   orders: (query: PageQuery = {}) =>
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),
 };
@@ -416,6 +427,7 @@ export type AuditAction =
   | 'material.updated'
   | 'material.retired'
   | 'material.struck'
+  | 'profile.refunds'
   | 'profile.branding';
 
 /** Who appears in the log — including people who have since left. */

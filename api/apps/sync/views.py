@@ -22,6 +22,7 @@ from apps.customers.balances import outstanding
 from apps.customers.models import Customer
 from apps.orders.models import Order
 from apps.orders.pickups import maybe_expire_pickups
+from apps.orders.refunds import rule_for_till
 from apps.catalog.serializers import CategorySerializer, MenuItemSerializer
 from apps.profiles.models import RestaurantProfile
 from apps.profiles.serializers import RestaurantProfileSerializer
@@ -200,6 +201,8 @@ class SyncViewSet(viewsets.ViewSet):
             "profile": (
                 RestaurantProfileSerializer(profiles.first()).data if profiles.exists() else None
             ),
+            # Whole on every pull, like the profile: a rule taken away must reach the till too.
+            "refund_rule": rule_for_till(profiles.first()),
             # Customer orders waiting to be confirmed.
             #
             # Not a sync of orders — orders travel *up* from the till and this

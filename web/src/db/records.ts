@@ -234,6 +234,7 @@ export interface RefundRecord {
   lines: { lineId: string; nameAr: string; qty: number }[];
   byName: string;
   shiftRef: string | null;
+  approved?: boolean;
   takenAt: IsoTimestamp;
   createdAt: IsoTimestamp;
   updatedAt: IsoTimestamp;

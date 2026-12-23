@@ -254,8 +254,8 @@
      wired in the root layout); the quoted names are the fallback if a face
      fails to load, then the system face. */
 
-  /* Text. The language sets which face leads (below); Plex Sans Arabic also
-     stands behind Plex Sans, which has no Arabic glyphs. */
+  /* Text, in both languages: Plex Sans Arabic carries Plex Sans's Latin
+     letters (batch 88). */
   --font-ui: var(--font-plex-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
 
   /* Every numeral: Plex Mono. It carries no Arabic-Indic glyphs; the Arabic
@@ -319,7 +319,6 @@
    - The kitchen on a wide display, read from across the room. */
 :root,
 [lang='ar'] {
-  /* The text face follows the language (batch 70): Plex Sans Arabic here. */
   --font-ui: var(--font-plex-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
 
   /* 14px, not 13: Arabic dots and joins blur below it on the low-density
@@ -345,15 +344,6 @@
   --text-ar-2xl: var(--text-la-2xl);
   --text-ar-3xl: var(--text-la-3xl);
   --text-ar-4xl: var(--text-la-4xl);
-}
-
-/* Plex Sans leads only when the *page* is English (batch 70): a Latin word
-   marked lang="en" inside an Arabic page (the brand's «Orderak») is drawn by
-   the Arabic family's own Latin glyphs, so an Arabic page never downloads
-   Plex Sans for it. The Arabic face stays behind Plex Sans: menu names stay
-   Arabic in the English interface, and Plex Sans has no Arabic glyphs. */
-:root[lang='en'] {
-  --font-ui: var(--font-plex-sans), 'IBM Plex Sans', var(--font-plex-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
 }
 
 /* A kitchen display is a wall screen read from two or three metres, not a

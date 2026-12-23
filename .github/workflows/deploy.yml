@@ -61,15 +61,21 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           # Pinned: the server's own host key, never fetched at deploy time.
-          echo "57.129.162.57 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB47+7Uf067sbJXm687LAl7lCcnPbEda4gpVkg97BNny" > ~/.ssh/known_hosts
+          echo "51.161.178.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINLVML5jcFv96deNmlvhQQOvqxy8buNYCZAOinm2Zazl" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts \
-            orderak-deploy@57.129.162.57 "deploy $SHA" < release.tgz
+            orderak-deploy@51.161.178.11 "deploy $SHA" < release.tgz
 
       - name: Check the live site
         run: |
+          # Ask the server just deployed to, by address: when the site moved
+          # (December 2026) the name already pointed at another machine, and a
+          # check by name alone would have passed against the wrong one.
+          live=false
           for attempt in 1 2 3 4 5; do
-            if curl -sf https://orderak.stingdev.pro/healthz; then exit 0; fi
+            if curl -sf --resolve orderak.stingdev.pro:443:51.161.178.11 https://orderak.stingdev.pro/healthz; then live=true; break; fi
             sleep 5
           done
-          echo "orderak.stingdev.pro does not answer /healthz" >&2
-          exit 1
+          $live || { echo "51.161.178.11 does not answer /healthz" >&2; exit 1; }
+          # And the name must lead there, or visitors see something else.
+          dig +short orderak.stingdev.pro A | grep -qx 51.161.178.11 ||
+            { echo "orderak.stingdev.pro does not point at the server this deployed to" >&2; exit 1; }

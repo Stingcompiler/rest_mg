@@ -44,6 +44,9 @@ class RestaurantProfile(BaseModel):
     # Separate from publishing: a restaurant can show its menu before it is
     # ready to collect delivery orders. Off until the manager turns it on.
     online_ordering_enabled = models.BooleanField(default=False)
+    # Warn about a dish whose margin is under this (batch 75). Empty: only one sold
+    # under its cost. The manager's own, so never in the profile's public answer.
+    min_margin_percent = models.PositiveSmallIntegerField(null=True, blank=True)
     prices_updated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

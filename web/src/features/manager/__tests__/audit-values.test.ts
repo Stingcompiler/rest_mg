@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { auditValueKey } from '../auditValues';
+import { auditChanges, auditValueKey, isAuditMoney } from '../auditValues';
 
 describe('auditValueKey', () => {
   it('names delivery and kitchen statuses', () => {
@@ -29,5 +29,21 @@ describe('auditValueKey', () => {
   it('leaves values it does not know as they are', () => {
     expect(auditValueKey('delivery_status', 'teleported')).toBeNull();
     expect(auditValueKey('display_name', 'سمية')).toBeNull();
+  });
+});
+
+describe('auditChanges', () => {
+  it('takes a before and an after, and no other list', () => {
+    // A reviewed transfer read "ft-9280108 → undefined" (batch 75).
+    expect(auditChanges({ price_minor: ['100', '200'], references: ['ft-1', 'ft-2'], changed: ['logo', 'hero_image'], reason: 'x' })).toEqual([
+      ['price_minor', ['100', '200']],
+    ]);
+    expect(auditChanges({ references: ['ft-1'] })).toEqual([]);
+  });
+
+  it('knows which values are money', () => {
+    expect(isAuditMoney('cost_minor', '2800')).toBe(true);
+    expect(isAuditMoney('cost_minor', '')).toBe(false);
+    expect(isAuditMoney('name_ar', '2800')).toBe(false);
   });
 });

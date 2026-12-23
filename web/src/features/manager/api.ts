@@ -80,6 +80,38 @@ export const reportsApi = {
     request<Page<OrderSummary>>(`orders${withPaging(new URLSearchParams(), query)}`),
 };
 
+// --- costs and margins ------------------------------------------------------
+
+export interface CostRow {
+  id: string;
+  name_ar: string;
+  category_ar: string;
+  price_minor: string;
+  cost_minor: string | null;
+  cost_updated_at: string | null;
+  /** Whole percent of the price left after the cost; null until a cost is given. */
+  margin_percent: number | null;
+  low: boolean;
+}
+
+export interface CostReport {
+  min_margin_percent: number | null;
+  low_count: number;
+  without_cost: number;
+  items: CostRow[];
+}
+
+export const costsApi = {
+  list: () => request<CostReport>('catalog/costs'),
+  set: (id: string, cost: string | null) =>
+    request<CostRow>(`catalog/costs/${id}`, { method: 'POST', body: JSON.stringify({ cost_minor: cost }) }),
+  limit: (percent: number | null) =>
+    request<{ min_margin_percent: number | null }>('catalog/costs/limit', {
+      method: 'POST',
+      body: JSON.stringify({ min_margin_percent: percent }),
+    }),
+};
+
 // --- transfers ----------------------------------------------------------------
 
 export type TransferState = 'waiting' | 'received' | 'missing';

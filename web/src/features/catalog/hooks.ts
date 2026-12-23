@@ -66,6 +66,11 @@ export function useUpdateItem(options: { inlineError?: boolean } = {}) {
   });
 }
 
+export function useBulkPrice() {
+  const invalidate = useCatalogInvalidator();
+  return useMutation({ meta: INLINE_ERROR, mutationFn: itemsApi.bulkPrice, onSuccess: invalidate });
+}
+
 export function useRetireItem() {
   const invalidate = useCatalogInvalidator();
   return useMutation({ mutationFn: (id: string) => itemsApi.retire(id), onSuccess: invalidate });

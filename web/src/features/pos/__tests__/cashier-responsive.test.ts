@@ -109,9 +109,10 @@ describe('the cash count', () => {
   });
 });
 
-describe('the menu screen on a tablet', () => {
+describe('raising prices on a tablet', () => {
   it('wraps its percentage buttons', () => {
-    expect(read('features/pos/MenuManagementScreen.tsx')).toMatch(/<div className="flex flex-wrap gap-8">\s*\{PERCENTS\.map/);
+    // In the dialog since batch 75, shared with the online catalogue.
+    expect(read('features/catalog/BulkPriceDialog.tsx')).toMatch(/<div className="flex flex-wrap items-end gap-8">\s*\{PERCENTS\.map/);
   });
 });
 

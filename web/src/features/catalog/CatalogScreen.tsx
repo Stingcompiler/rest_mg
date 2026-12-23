@@ -25,6 +25,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { homeForRole } from '@/lib/http';
 import { IMAGE_ACCEPT, checkImageFile, imageProblemKey, isRefusedImage } from '@/lib/images';
 import {
+  useBulkPrice,
   useCategories,
   useCreateCategory,
   useCreateItem,
@@ -36,6 +37,7 @@ import {
   useUploadItemImage,
 } from './hooks';
 import type { Category, MenuItem } from './api';
+import { BulkPriceDialog } from './BulkPriceDialog';
 import { describeError } from '@/lib/describeError';
 
 export function CatalogScreen() {
@@ -45,6 +47,9 @@ export function CatalogScreen() {
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<MenuItem | 'new' | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | 'new' | null>(null);
+
+  const [raising, setRaising] = useState(false);
+  const bulk = useBulkPrice();
 
   const list = categories.data ?? [];
   const currentId = activeCategoryId ?? list[0]?.id ?? null;
@@ -104,10 +109,13 @@ export function CatalogScreen() {
 
         {/* Items of the selected category. */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex flex-none items-center justify-between gap-12 border-b border-line bg-surface px-16 py-12">
-            <span className="text-ar-base text-text-muted">
+          <div className="flex flex-none flex-wrap items-center gap-12 border-b border-line bg-surface px-16 py-12">
+            <span className="me-auto text-ar-base text-text-muted">
               {list.find((c) => c.id === currentId)?.name_ar ?? ''}
             </span>
+            <Button variant="secondary" onClick={() => setRaising(true)} disabled={!items.data?.length}>
+              {i18n.t('pricing.open')}
+            </Button>
             <Button variant="primary" onClick={() => setEditingItem('new')} disabled={!currentId}>
               <span className="flex items-center gap-6">
                 <Plus size={18} />
@@ -138,6 +146,25 @@ export function CatalogScreen() {
           </div>
         </div>
       </div>
+
+      {raising && currentId ? (
+        <BulkPriceDialog
+          category={list.find((c) => c.id === currentId)?.name_ar ?? ''}
+          items={(items.data ?? []).map((item) => ({ id: item.id, name: item.name_ar, priceMinor: BigInt(item.price_minor) }))}
+          pending={bulk.isPending}
+          error={bulk.isError ? i18n.t(describeError(bulk.error)) : null}
+          onClose={() => {
+            setRaising(false);
+            bulk.reset();
+          }}
+          onApply={(percent, step) =>
+            bulk.mutate(
+              { category_id: currentId, percent, round_to: Number(step) },
+              { onSuccess: () => setRaising(false) },
+            )
+          }
+        />
+      ) : null}
 
       {editingItem ? (
         <ItemEditor
